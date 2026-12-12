@@ -1,3 +1,5 @@
+import Analyzer from "@/components/Analyzer";
+
 const features = [
   {
     title: "Client-side parsing",
@@ -23,7 +25,7 @@ const features = [
   {
     title: "The numbers behind the vibe",
     description:
-      "Reply latency, initiation balance, and conversation rhythms are measured before a single word of analysis is written.",
+      "Reply latency, initiation balance, message share, and emoji habits are measured before a single word of analysis is written.",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -96,7 +98,7 @@ const steps = [
     number: "02",
     title: "We read the patterns",
     description:
-      "Latency, who starts the conversation, and message rhythm get computed into a clear signal.",
+      "Latency, who starts the conversation, message share, and emoji habits get computed into a clear signal.",
   },
   {
     number: "03",
@@ -128,8 +130,8 @@ export default function Home() {
       </header>
 
       <main>
-        <section className="mx-auto grid w-full max-w-6xl gap-12 px-6 pb-16 pt-10 sm:px-10 lg:grid-cols-2 lg:items-center lg:gap-16 lg:pb-24 lg:pt-16">
-          <div>
+        <section className="mx-auto grid w-full max-w-6xl gap-12 px-6 pb-16 pt-10 sm:px-10 lg:grid-cols-2 lg:items-start lg:gap-16 lg:pb-24 lg:pt-16">
+          <div className="lg:pt-6">
             <p className="font-[family-name:var(--font-geist-mono)] text-xs uppercase tracking-[0.2em] text-[var(--cherry)]">
               The receipts, editorialized
             </p>
@@ -139,94 +141,57 @@ export default function Home() {
             </h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-[var(--muted)] sm:text-lg">
               WhatCherryThinks turns raw WhatsApp exports into private editorial
-              AI reports — measuring reply latency and who reaches out first,
-              then delivering a psychological read backed by cited message
+              AI reports — measuring reply latency, who reaches out first, and
+              the small habits in between, then delivering a read backed by
               receipts.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <a
-                href="#how-it-works"
+                href="#analyzer"
                 className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--cherry)] px-6 text-sm font-medium text-white transition-colors hover:bg-[var(--cherry-dark)]"
               >
-                See how it works
+                Analyze a chat
               </a>
               <p className="text-sm text-[var(--muted)]">
                 Private by design.{" "}
                 <span className="text-[var(--foreground)]">
-                  Your vault, your rules.
+                  Parsed in your browser.
                 </span>
               </p>
             </div>
-          </div>
 
-          <div className="relative">
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm sm:p-8">
-              <div className="flex items-center justify-between border-b border-[var(--border)] pb-4">
-                <div>
-                  <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.18em] text-[var(--muted)]">
-                    Report preview
-                  </p>
-                  <p className="mt-1 text-lg font-medium tracking-tight">
-                    The Late-Night Correspondent
-                  </p>
-                </div>
-                <span className="rounded-full bg-[var(--cherry-soft)] px-3 py-1 font-[family-name:var(--font-geist-mono)] text-[11px] text-[var(--cherry)]">
-                  private
-                </span>
-              </div>
-
-              <div className="mt-5 grid grid-cols-3 gap-4">
-                <div>
-                  <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                    Avg. reply
-                  </p>
-                  <p className="mt-1 text-2xl font-semibold tracking-tight">
-                    4m 12s
-                  </p>
-                </div>
-                <div>
-                  <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                    You initiate
-                  </p>
-                  <p className="mt-1 text-2xl font-semibold tracking-tight">
-                    62%
-                  </p>
-                </div>
-                <div>
-                  <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                    Peak hour
-                  </p>
-                  <p className="mt-1 text-2xl font-semibold tracking-tight">
-                    11pm
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-6 rounded-xl bg-[var(--background)] p-4">
-                <p className="text-sm leading-6 text-[var(--muted)]">
-                  <span className="font-medium text-[var(--foreground)]">
-                    The read:{" "}
-                  </span>
-                  The tempo here is warm but uneven. You open the door more
-                  often, yet when they do reply, the pace quickens — a pattern
-                  that suggests attention on their terms, not absence of it.
+            <div className="mt-10 grid grid-cols-3 gap-6 border-t border-[var(--border)] pt-6">
+              <div>
+                <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                  Format
+                </p>
+                <p className="mt-2 text-sm text-[var(--foreground)]">
+                  iOS &amp; Android
+                  <span className="block text-[var(--muted)]">WhatsApp .txt</span>
                 </p>
               </div>
-
-              <div className="mt-4 flex items-start gap-3 border-l-2 border-[var(--cherry)] pl-4">
-                <p className="text-xs leading-5 text-[var(--muted)]">
-                  <span className="font-[family-name:var(--font-geist-mono)] text-[var(--cherry)]">
-                    receipt #
-                  </span>{" "}
-                  &ldquo;haha no worries take your time&rdquo; — sent 3 min
-                  after a 2-hour gap, 14 times.
+              <div>
+                <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                  Processing
+                </p>
+                <p className="mt-2 text-sm text-[var(--foreground)]">
+                  100% client-side
+                  <span className="block text-[var(--muted)]">no upload needed</span>
+                </p>
+              </div>
+              <div>
+                <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                  Output
+                </p>
+                <p className="mt-2 text-sm text-[var(--foreground)]">
+                  Stats &amp; receipts
+                  <span className="block text-[var(--muted)]">per person</span>
                 </p>
               </div>
             </div>
-            <p className="mt-3 text-center font-[family-name:var(--font-geist-mono)] text-[11px] text-[var(--muted)]">
-              Sample report. Not real data.
-            </p>
           </div>
+
+          <Analyzer />
         </section>
 
         <section className="border-y border-[var(--border)] bg-[var(--card)]/60">
