@@ -7,7 +7,7 @@ export type ParsedMessage = {
 export type ParseResult = {
   messages: ParsedMessage[];
   participants: string[];
-  format: "ios" | "android" | "unknown";
+  format: "ios" | "android" | "instagram" | "unknown";
 };
 
 const IOS_LINE =

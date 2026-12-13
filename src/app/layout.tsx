@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -14,9 +15,9 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "WhatCherryThinks — Editorial AI reports from your WhatsApp chats",
+  title: "WhatCherryThinks — Editorial AI reports from your chats",
   description:
-    "Turn raw WhatsApp exports into private, editorial AI reports. Client-side parsing, reply latency and initiation stats, and cited psychological reads — all inside a protected vault.",
+    "Turn raw WhatsApp or Instagram exports into private, editorial AI reports. Client-side parsing, relationship stats, and cited psychological reads.",
 };
 
 export default function RootLayout({
@@ -25,10 +26,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('wct-theme');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <ThemeToggle />
         {children}
       </body>
     </html>
