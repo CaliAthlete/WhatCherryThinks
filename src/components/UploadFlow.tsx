@@ -147,7 +147,7 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
   };
   const levelClass = (level: number) => {
     // 0 = no messages, 4 = highest. Higher = brighter/more prominent.
-    if (level === 0) return "bg-[#ebdede] dark:bg-[#2a1a1c]";
+    if (level === 0) return "bg-[#d9d9d9]/70 dark:bg-white/[0.12]";
     if (level === 1) return "bg-[#d8aeb4] dark:bg-[#5a2630]";
     if (level === 2) return "bg-[#c46b7a] dark:bg-[#8f3642]";
     if (level === 3) return "bg-[#d94f67] dark:bg-[#cb4e63]";
