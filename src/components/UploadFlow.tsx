@@ -114,7 +114,7 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
       year: cursor.getFullYear(),
     });
     cursor.setDate(cursor.getDate() + 1);
-    if (cells.length > 4000) break; // safety for very long ranges
+    if (cells.length > 4000) break; // safety
   }
 
   const weeks: typeof cells[] = [];
@@ -146,12 +146,12 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
     return "High activity";
   };
   const levelClass = (level: number) => {
-    // 0 = no messages, 4 = highest. IMPORTANT: higher = brighter/more prominent.
-    if (level === 0) return "bg-[#eadfe0] dark:bg-[#2a1f20]"; // muted/empty but visible
-    if (level === 1) return "bg-[#5a2a31] dark:bg-[#4a2328]"; // dark burgundy
-    if (level === 2) return "bg-[#8f3a46] dark:bg-[#7a2f3a]"; // muted red
-    if (level === 3) return "bg-[#d45a6c] dark:bg-[#c44d61]"; // brighter rose
-    return "bg-[#f06a82] dark:bg-[#e45a74]"; // vivid pink/red (high)
+    // 0 = no messages, 4 = highest. Higher = brighter/more prominent.
+    if (level === 0) return "bg-[#ebdede] dark:bg-[#2a1a1c]";
+    if (level === 1) return "bg-[#d8aeb4] dark:bg-[#5a2630]";
+    if (level === 2) return "bg-[#c46b7a] dark:bg-[#8f3642]";
+    if (level === 3) return "bg-[#d94f67] dark:bg-[#cb4e63]";
+    return "bg-[#ef4762] dark:bg-[#f06a82]";
   };
 
   const monthLabels = weeks.map((week, wi) => {
@@ -163,90 +163,92 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
     const prevYear = prevFirstInRange?.year;
     const changed = firstInRange && (wi === 0 || month !== prevMonth || year !== prevYear);
     if (!changed || month === undefined || year === undefined) return "";
-    // avoid overlap: don't show if previous label was very recent
-    const prevLabelIndex = (() => {
-      for (let i = wi - 1; i >= 0; i--) {
-        const f = weeks[i].find((c) => c.inRange);
-        const pf = i > 0 ? weeks[i - 1].find((c) => c.inRange) : undefined;
-        if (f && (i === 0 || f.month !== pf?.month || f.year !== pf?.year)) return i;
-      }
-      return -999;
-    })();
-    if (wi - prevLabelIndex < 2 && wi !== 0) return "";
+    // avoid overlap
+    for (let i = wi - 1; i >= Math.max(0, wi - 2); i--) {
+      const f = weeks[i].find((c) => c.inRange);
+      const pf = i > 0 ? weeks[i - 1].find((c) => c.inRange) : undefined;
+      if (f && (i === 0 || f.month !== pf?.month || f.year !== pf?.year)) return "";
+    }
     const d = new Date(year, month, 1);
-    const monthName = new Intl.DateTimeFormat("en-GB", { month: "short" }).format(d);
-    const showYear = month === 0 || wi === 0 || (prevYear !== undefined && year !== prevYear);
-    return showYear ? `${monthName} ${year}` : monthName;
+    return new Intl.DateTimeFormat("en-GB", { month: "short" }).format(d);
   });
 
   const dayLabels = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
   const rangeLabel = `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(start)} – ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(end)}`;
 
-  const cell = 12; // px
-  const gap = 3; // px
+  const cell = 12; // px (exact 12x12 squares)
+  const gap = 4; // px
 
   return (
     <div className="relative">
       <p className="mb-3 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">{rangeLabel}</p>
       <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 sm:p-5">
         <div className="overflow-x-auto pb-2">
-          <div style={{ minWidth: Math.max(weeks.length * (cell + gap) + 34, 280) }}>
-            {/* Month labels */}
-            <div className="mb-2 flex" style={{ gap, paddingLeft: 30 }}>
+          <div style={{ minWidth: weeks.length * (cell + gap) + 34 }}>
+            {/* Month labels row */}
+            <div
+              className="mb-2 grid font-[family-name:var(--font-geist-mono)] text-[10px] leading-3 text-[var(--muted)]"
+              style={{
+                gridTemplateColumns: `30px repeat(${weeks.length}, ${cell}px)`,
+                columnGap: gap,
+              }}
+            >
+              <div />
               {weeks.map((_, wi) => (
-                <div
-                  key={wi}
-                  className="shrink-0 font-[family-name:var(--font-geist-mono)] text-[10px] leading-3 text-[var(--muted)]"
-                  style={{ width: cell }}
-                >
+                <div key={wi} style={{ width: cell }}>
                   <span className="whitespace-nowrap">{monthLabels[wi]}</span>
                 </div>
               ))}
             </div>
 
-            <div className="flex" style={{ gap }}>
-              {/* Weekday labels */}
-              <div className="flex shrink-0 flex-col pr-1" style={{ gap, width: 26 }}>
+            {/* Grid body: weekday labels + contribution grid */}
+            <div className="grid" style={{ gridTemplateColumns: `30px 1fr`, columnGap: gap }}>
+              {/* Weekday labels (7 rows) */}
+              <div
+                className="grid font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]"
+                style={{ gridTemplateRows: `repeat(7, ${cell}px)`, rowGap: gap }}
+              >
                 {dayLabels.map((label, i) => (
-                  <div
-                    key={i}
-                    className="font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]"
-                    style={{ height: cell, lineHeight: `${cell}px` }}
-                  >
+                  <div key={i} style={{ height: cell, lineHeight: `${cell}px` }}>
                     {label}
                   </div>
                 ))}
               </div>
 
-              {/* Grid */}
-              <div className="flex" style={{ gap }}>
-                {weeks.map((week, wi) => (
-                  <div key={wi} className="flex flex-col" style={{ gap }}>
-                    {week.map((d) => {
-                      const level = d.inRange ? levelFor(d.count) : -1;
-                      return (
-                        <div
-                          key={d.date}
-                          className={`rounded-[3px] ${d.inRange ? levelClass(level) : "bg-transparent"}`}
-                          style={{ width: cell, height: cell }}
-                          onMouseEnter={(e) => {
-                            if (!d.inRange) return;
-                            const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
-                            setHover({
-                              x: rect.left + rect.width / 2,
-                              y: rect.top,
-                              date: d.date,
-                              count: d.count,
-                              levelLabel: levelLabel(level),
-                            });
-                          }}
-                          onMouseLeave={() => setHover(null)}
-                          aria-label={d.inRange ? `${d.date}: ${d.count} messages` : undefined}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
+              {/* Contribution grid: 7 fixed weekday rows x N week columns */}
+              <div
+                className="grid"
+                style={{
+                  gridTemplateRows: `repeat(7, ${cell}px)`,
+                  gridAutoFlow: "column",
+                  gridAutoColumns: `${cell}px`,
+                  gap,
+                }}
+              >
+                {cells.map((d) => {
+                  const level = d.inRange ? levelFor(d.count) : -1;
+                  return (
+                    <div
+                      key={d.date}
+                      className={`rounded-[2px] ${d.inRange ? levelClass(level) : "bg-transparent"}`}
+                      style={{ width: cell, height: cell }}
+                      onMouseEnter={(e) => {
+                        if (!d.inRange) return;
+                        const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+                        setHover({
+                          x: rect.left + rect.width / 2,
+                          y: rect.top,
+                          date: d.date,
+                          count: d.count,
+                          levelLabel: levelLabel(level),
+                        });
+                      }}
+                      onMouseLeave={() => setHover(null)}
+                      title={d.inRange ? `${d.date}: ${d.count} message${d.count === 1 ? "" : "s"}` : undefined}
+                      aria-label={d.inRange ? `${d.date}: ${d.count} messages` : undefined}
+                    />
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -259,7 +261,7 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
             {[0, 1, 2, 3, 4].map((lvl) => (
               <span
                 key={lvl}
-                className={`inline-block rounded-[3px] ${levelClass(lvl)}`}
+                className={`inline-block rounded-[2px] ${levelClass(lvl)}`}
                 style={{ width: cell, height: cell }}
                 aria-hidden="true"
               />
