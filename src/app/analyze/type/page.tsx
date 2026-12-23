@@ -3,15 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { patchFlow, type RelationshipCategory } from "@/lib/flow";
+import { CONVERSATION_TYPE_CONFIGS } from "@/config/conversationTypes";
 
-const OPTIONS: { value: RelationshipCategory; emoji: string; label: string; desc: string }[] = [
-  { value: "Romantic", emoji: "💌", label: "Romantic", desc: "Partner, situationship, ex..." },
-  { value: "Friends group", emoji: "😂", label: "Friends group", desc: "Uni crew, trip chat, sports team..." },
-  { value: "Any friend", emoji: "🫶", label: "Any friend", desc: "Best friend, childhood friend, work bestie..." },
-  { value: "Family", emoji: "🏠", label: "Family", desc: "Family group, mum or dad, siblings..." },
-  { value: "Work / team", emoji: "📋", label: "Work / team", desc: "Team chat, colleagues, boss..." },
-  { value: "Other", emoji: "🤷‍♂️", label: "Other", desc: "Roommates, neighbours, anything else..." },
-];
+const OPTIONS = (Object.values(CONVERSATION_TYPE_CONFIGS) as Array<{ relationship: RelationshipCategory; emoji: string; label: string; step1Description: string }>).map((c) => ({
+  value: c.relationship,
+  emoji: c.emoji,
+  label: c.label,
+  desc: c.step1Description,
+}));
 
 export default function AnalyzeTypePage() {
   const router = useRouter();
