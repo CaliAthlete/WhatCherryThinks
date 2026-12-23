@@ -130,48 +130,50 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
   return (
     <div>
       <p className="mb-3 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">{rangeLabel}</p>
-      <div className="overflow-x-auto pb-2">
-        <div style={{ minWidth: Math.max(weeks.length * 16 + 28, 260) }}>
-          <div className="mb-1 flex gap-1 pl-7">
-            {weeks.map((_, wi) => (
-              <div key={wi} className="w-3 shrink-0 font-[family-name:var(--font-geist-mono)] text-[9px] leading-3 text-[var(--muted)]">
-                {monthLabels[wi]}
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-1">
-            <div className="flex w-6 shrink-0 flex-col gap-1 pr-1">
-              {dayLabels.map((label, i) => (
-                <div key={i} className="h-3 font-[family-name:var(--font-geist-mono)] text-[9px] leading-3 text-[var(--muted)]">
-                  {label}
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 sm:p-5">
+        <div className="overflow-x-auto pb-1">
+          <div style={{ minWidth: Math.max(weeks.length * 16 + 28, 260) }}>
+            <div className="mb-1 flex gap-1 pl-7">
+              {weeks.map((_, wi) => (
+                <div key={wi} className="w-3 shrink-0 font-[family-name:var(--font-geist-mono)] text-[9px] leading-3 text-[var(--muted)]">
+                  {monthLabels[wi]}
                 </div>
               ))}
             </div>
             <div className="flex gap-1">
-              {weeks.map((week, wi) => (
-                <div key={wi} className="flex flex-col gap-1">
-                  {week.map((cell) => (
-                    <div
-                      key={cell.date}
-                      title={`${cell.date}: ${cell.count} message${cell.count === 1 ? "" : "s"}`}
-                      className={`h-3 w-3 rounded-[2px] ${cell.inRange ? level(cell.count) : "bg-transparent"}`}
-                    />
-                  ))}
-                </div>
-              ))}
+              <div className="flex w-6 shrink-0 flex-col gap-1 pr-1">
+                {dayLabels.map((label, i) => (
+                  <div key={i} className="h-3 font-[family-name:var(--font-geist-mono)] text-[9px] leading-3 text-[var(--muted)]">
+                    {label}
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-1">
+                {weeks.map((week, wi) => (
+                  <div key={wi} className="flex flex-col gap-1">
+                    {week.map((cell) => (
+                      <div
+                        key={cell.date}
+                        title={`${cell.date}: ${cell.count} message${cell.count === 1 ? "" : "s"}`}
+                        className={`h-3 w-3 rounded-[2px] ${cell.inRange ? level(cell.count) : "bg-transparent"}`}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">
-        <span>Less</span>
-        <span className="h-3 w-3 rounded-[2px] bg-[var(--border)]/40" />
-        <span className="h-3 w-3 rounded-[2px] bg-[#f3c9ce] dark:bg-[#4a2328]" />
-        <span className="h-3 w-3 rounded-[2px] bg-[#ea9aa5] dark:bg-[#7a2f3a]" />
-        <span className="h-3 w-3 rounded-[2px] bg-[#d96a79] dark:bg-[#a83f4f]" />
-        <span className="h-3 w-3 rounded-[2px] bg-[var(--cherry)]" />
-        <span>More</span>
-        <span className="ml-2 text-[var(--muted)]">· darker = more messages</span>
+        <div className="mt-4 flex flex-wrap items-center gap-2 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">
+          <span>Less</span>
+          <span className="h-3 w-3 rounded-[2px] bg-[var(--border)]/40" />
+          <span className="h-3 w-3 rounded-[2px] bg-[#f3c9ce] dark:bg-[#4a2328]" />
+          <span className="h-3 w-3 rounded-[2px] bg-[#ea9aa5] dark:bg-[#7a2f3a]" />
+          <span className="h-3 w-3 rounded-[2px] bg-[#d96a79] dark:bg-[#a83f4f]" />
+          <span className="h-3 w-3 rounded-[2px] bg-[var(--cherry)]" />
+          <span>More</span>
+          <span className="ml-2 text-[var(--muted)]">· darker = more messages</span>
+        </div>
       </div>
     </div>
   );
