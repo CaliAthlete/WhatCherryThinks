@@ -1,4 +1,5 @@
 import type { ParsedMessage } from "./parseWhatsApp";
+import { isOmittedMediaMessage } from "./parseWhatsApp";
 import type { SampleMessage, SamplePayload } from "./analyzeTypes";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -75,12 +76,14 @@ function takeCenteredWindow(
 }
 
 export function buildSample(messages: ParsedMessage[]): SamplePayload {
+  const meaningful = messages.filter((m) => !isOmittedMediaMessage(m.content));
+  const source = meaningful.length > 0 ? meaningful : messages;
   const totalMessages = messages.length;
-  const first = messages.slice(0, 80).map(toSample);
-  const last = messages.slice(Math.max(0, messages.length - 120)).map(toSample);
+  const first = source.slice(0, 80).map(toSample);
+  const last = source.slice(Math.max(0, source.length - 120)).map(toSample);
 
-  const busiestStart = findBusiestWeekStart(messages);
-  const busiestSlice = takeCenteredWindow(messages, busiestStart, 80);
+  const busiestStart = findBusiestWeekStart(source);
+  const busiestSlice = takeCenteredWindow(source, busiestStart, 80);
   const busiestWeek = busiestSlice.map(toSample);
 
   // Build a note about the busiest week window

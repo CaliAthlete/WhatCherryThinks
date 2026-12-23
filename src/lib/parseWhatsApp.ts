@@ -71,6 +71,17 @@ function parseDate(dateStr: string, timeStr: string): Date | null {
   return d;
 }
 
+const OMITTED_MEDIA_RE =
+  /^(?:<\s*)?(?:media|image|video|audio|sticker|gif|document|contact card|contact)\s+omitted(?:\s*>)?$/i;
+
+export function isOmittedMediaMessage(content: string): boolean {
+  const normalized = content
+    .trim()
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .trim();
+  return OMITTED_MEDIA_RE.test(normalized);
+}
+
 function isSystemMessage(author: string, content: string): boolean {
   const lower = content.toLowerCase();
   const authorLower = author.toLowerCase();
@@ -80,7 +91,7 @@ function isSystemMessage(author: string, content: string): boolean {
   if (lower.includes("messages and calls are end-to-end encrypted")) return true;
   if (lower.includes("created group")) return true;
   if (lower.includes("added you")) return true;
-  if (lower === "<media omitted>" || lower === "image omitted" || lower === "video omitted") {
+  if (isOmittedMediaMessage(content)) {
     // keep as content but it's a real message; don't filter
     return false;
   }

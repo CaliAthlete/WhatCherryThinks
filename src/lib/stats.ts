@@ -1,4 +1,5 @@
 import type { ParsedMessage } from "./parseWhatsApp";
+import { isOmittedMediaMessage } from "./parseWhatsApp";
 
 export type PersonStats = {
   name: string;
@@ -38,7 +39,8 @@ const EMOJI_RE =
   /(?:\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D(?:\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?))*)|(?:[\u{1F1E6}-\u{1F1FF}]{2})/gu;
 
 const STOP_WORDS = new Set([
-  "the","a","an","and","or","but","if","to","of","in","on","for","with","at","by","from","is","it","its","it's","im","i'm","i","you","u","me","my","we","us","our","your","yours","they","them","their","he","she","his","her","be","am","are","was","were","been","do","did","does","don't","dont","didn't","didnt","can't","cant","won't","wont","not","no","yes","yeah","ya","yup","ok","okay","so","that","this","these","those","then","than","just","like","really","very","too","also","there","here","what","when","where","who","why","how","all","one","two","got","get","go","going","gonna","know","kinda","idk","lol","lmao","haha","hahaha","omg","ur","bro","na","ni","ko","ka","ke","ki","se","hai","haan","nahi","tha","thi","the","mein","aur","toh","bhi","kya","tum","mai","hum","wo","woh"
+  "the","a","an","and","or","but","if","to","of","in","on","for","with","at","by","from","is","it","its","it's","im","i'm","i","you","u","me","my","we","us","our","your","yours","they","them","their","he","she","his","her","be","am","are","was","were","been","do","did","does","don't","dont","didn't","didnt","can't","cant","won't","wont","not","no","yes","yeah","ya","yup","ok","okay","so","that","this","these","those","then","than","just","like","really","very","too","also","there","here","what","when","where","who","why","how","all","one","two","got","get","go","going","gonna","know","kinda","idk","lol","lmao","haha","hahaha","omg","ur","bro","na","ni","ko","ka","ke","ki","se","hai","haan","nahi","tha","thi","the","mein","aur","toh","bhi","kya","tum","mai","hum","wo","woh",
+  "omitted","media","image","video","audio","sticker","gif","document","contact","card"
 ]);
 
 function countEmojis(text: string): { total: number; counts: Record<string, number> } {
@@ -146,20 +148,23 @@ export function computeStats(messages: ParsedMessage[]): ChatStats {
     const p = map[m.author];
     if (!p) continue;
     p.messageCount++;
+    const omittedMedia = isOmittedMediaMessage(m.content);
     const words = m.content.trim().split(/\s+/).filter(Boolean);
-    p.wordCount += words.length;
-    const { total, counts } = countEmojis(m.content);
-    p.emojiCount += total;
-    for (const [emoji, c] of Object.entries(counts)) {
-      p.emojiCounts[emoji] = (p.emojiCounts[emoji] || 0) + c;
-    }
-    const wc = countWords(m.content);
-    for (const [w, c] of Object.entries(wc)) {
-      p.wordCounts[w] = (p.wordCounts[w] || 0) + c;
-    }
-    const charCount = m.content.length;
-    if (!p.longestMessage || charCount > p.longestMessage.charCount) {
-      p.longestMessage = { content: m.content, timestamp: m.timestamp, charCount };
+    if (!omittedMedia) {
+      p.wordCount += words.length;
+      const { total, counts } = countEmojis(m.content);
+      p.emojiCount += total;
+      for (const [emoji, c] of Object.entries(counts)) {
+        p.emojiCounts[emoji] = (p.emojiCounts[emoji] || 0) + c;
+      }
+      const wc = countWords(m.content);
+      for (const [w, c] of Object.entries(wc)) {
+        p.wordCounts[w] = (p.wordCounts[w] || 0) + c;
+      }
+      const charCount = m.content.length;
+      if (!p.longestMessage || charCount > p.longestMessage.charCount) {
+        p.longestMessage = { content: m.content, timestamp: m.timestamp, charCount };
+      }
     }
   }
 
@@ -282,6 +287,8 @@ export function computeStats(messages: ParsedMessage[]): ChatStats {
   const perPerson: Record<string, PersonStats> = {};
   for (const p of participants) perPerson[p.name] = p;
 
+  const visibleMessages = messages.filter((m) => !isOmittedMediaMessage(m.content));
+
   return {
     totalMessages,
     participants,
@@ -292,8 +299,8 @@ export function computeStats(messages: ParsedMessage[]): ChatStats {
     longestStreakDays,
     longestSilenceMs,
     longestSilenceLabel: longestSilenceMs === null ? "—" : formatDuration(longestSilenceMs),
-    firstMessages: messages.slice(0, 5),
-    lastMessages: messages.slice(Math.max(0, messages.length - 5)),
+    firstMessages: visibleMessages.slice(0, 5),
+    lastMessages: visibleMessages.slice(Math.max(0, visibleMessages.length - 5)),
   };
 }
 

@@ -92,15 +92,15 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
   const gridStart = new Date(start);
   gridStart.setDate(start.getDate() + mondayOffset);
 
-  const cells: { date: string; count: number; inRange: boolean }[] = [];
+  const cells: { date: string; count: number; inRange: boolean; month: number; day: number; year: number }[] = [];
   const cursor = new Date(gridStart);
   while (cursor <= end || cursor.getDay() !== 1) {
     const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
     const inRange = cursor >= start && cursor <= end;
-    cells.push({ date: key, count: countByDate.get(key) || 0, inRange });
+    cells.push({ date: key, count: countByDate.get(key) || 0, inRange, month: cursor.getMonth(), day: cursor.getDate(), year: cursor.getFullYear() });
     cursor.setDate(cursor.getDate() + 1);
     if (cursor > end && cursor.getDay() === 1) break;
-    if (cells.length > 420) break; // safety
+    if (cells.length > 560) break; // safety
   }
 
   const weeks: typeof cells[] = [];
@@ -115,31 +115,63 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
     return "bg-[var(--cherry)]";
   };
 
+  const monthLabels = weeks.map((week, wi) => {
+    const firstInRange = week.find((c) => c.inRange) || week[0];
+    const prev = weeks[wi - 1]?.find((c) => c.inRange) || weeks[wi - 1]?.[0];
+    const show = !prev || prev.month !== firstInRange.month || prev.year !== firstInRange.year;
+    if (!show) return "";
+    const d = new Date(firstInRange.year, firstInRange.month, 1);
+    return new Intl.DateTimeFormat("en-GB", { month: "short" }).format(d);
+  });
+
+  const dayLabels = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
+  const rangeLabel = `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(start)} – ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(end)}`;
+
   return (
     <div>
+      <p className="mb-3 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">{rangeLabel}</p>
       <div className="overflow-x-auto pb-2">
-        <div className="flex gap-1" style={{ minWidth: Math.max(weeks.length * 14, 200) }}>
-          {weeks.map((week, wi) => (
-            <div key={wi} className="flex flex-col gap-1">
-              {week.map((cell) => (
-                <div
-                  key={cell.date}
-                  title={`${cell.date}: ${cell.count} messages`}
-                  className={`h-2.5 w-2.5 rounded-[2px] ${cell.inRange ? level(cell.count) : "bg-transparent"}`}
-                />
+        <div style={{ minWidth: Math.max(weeks.length * 16 + 28, 260) }}>
+          <div className="mb-1 flex gap-1 pl-7">
+            {weeks.map((_, wi) => (
+              <div key={wi} className="w-3 shrink-0 font-[family-name:var(--font-geist-mono)] text-[9px] leading-3 text-[var(--muted)]">
+                {monthLabels[wi]}
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-1">
+            <div className="flex w-6 shrink-0 flex-col gap-1 pr-1">
+              {dayLabels.map((label, i) => (
+                <div key={i} className="h-3 font-[family-name:var(--font-geist-mono)] text-[9px] leading-3 text-[var(--muted)]">
+                  {label}
+                </div>
               ))}
             </div>
-          ))}
+            <div className="flex gap-1">
+              {weeks.map((week, wi) => (
+                <div key={wi} className="flex flex-col gap-1">
+                  {week.map((cell) => (
+                    <div
+                      key={cell.date}
+                      title={`${cell.date}: ${cell.count} message${cell.count === 1 ? "" : "s"}`}
+                      className={`h-3 w-3 rounded-[2px] ${cell.inRange ? level(cell.count) : "bg-transparent"}`}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
-      <div className="mt-2 flex items-center gap-2 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">
+      <div className="mt-3 flex flex-wrap items-center gap-2 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">
         <span>Less</span>
-        <span className="h-2.5 w-2.5 rounded-[2px] bg-[var(--border)]/40" />
-        <span className="h-2.5 w-2.5 rounded-[2px] bg-[#f3c9ce] dark:bg-[#4a2328]" />
-        <span className="h-2.5 w-2.5 rounded-[2px] bg-[#ea9aa5] dark:bg-[#7a2f3a]" />
-        <span className="h-2.5 w-2.5 rounded-[2px] bg-[#d96a79] dark:bg-[#a83f4f]" />
-        <span className="h-2.5 w-2.5 rounded-[2px] bg-[var(--cherry)]" />
+        <span className="h-3 w-3 rounded-[2px] bg-[var(--border)]/40" />
+        <span className="h-3 w-3 rounded-[2px] bg-[#f3c9ce] dark:bg-[#4a2328]" />
+        <span className="h-3 w-3 rounded-[2px] bg-[#ea9aa5] dark:bg-[#7a2f3a]" />
+        <span className="h-3 w-3 rounded-[2px] bg-[#d96a79] dark:bg-[#a83f4f]" />
+        <span className="h-3 w-3 rounded-[2px] bg-[var(--cherry)]" />
         <span>More</span>
+        <span className="ml-2 text-[var(--muted)]">· darker = more messages</span>
       </div>
     </div>
   );
