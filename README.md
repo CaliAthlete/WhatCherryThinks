@@ -8,7 +8,40 @@
                                                     __/ |                           
                                                    |___/                            
 ```
-
-
 # WhatCherryThinks
-WhatCherryThinks turns raw WhatsApp exports into editorial AI reports. Built with Next.js, Supabase, and Gemini, it parses chats client-side to compute reply latency and initiation stats, generating Zod-validated psychological reads and cited message receipts inside a private RLS-protected vault.
+
+**The receipts, editorialized.** Turn WhatsApp `.txt` or Instagram `message_1.json` exports into an investigative, evidence-backed AI report about a conversation — its dynamics, inside jokes, patterns, and receipts.
+
+Built with **Next.js 14**, **Tailwind CSS** (light/dark cherry theme), and the **Gemini API**. Chat parsing and stats run locally in your browser; no accounts or database.
+
+## Six vibes, six engines
+
+Pick a relationship type and get a different prompt, sections, tone, profiles, and awards:
+
+- **Romantic** — love dynamics, flirting, fights, cringe (spicy)
+- **Friends group** — roasts, hierarchy, chaos, NSFW jokes (unhinged)
+- **Any friend** — loyalty, balance, disagreements, memorable moments (mild)
+- **Family** — family roles and wholesome moments (family-friendly)
+- **Work / team** — hierarchy, coordination, office personalities (work-safe)
+- **Other** — adaptive read of any conversation (mild)
+
+Includes "The basics, laid bare" stats and a GitHub-style every-day conversation heatmap.
+
+## Run locally
+
+```bash
+npm install
+```
+
+Add `.env.local`:
+
+```env
+GEMINI_API_KEY=your_key
+GEMINI_MODEL=gemini-flash-latest   # optional
+```
+
+```bash
+npm run dev   # http://localhost:3000
+```
+
+Deploy to Vercel with `GEMINI_API_KEY` set as an environment variable. Reports are AI-generated for fun, not psychological diagnosis.
