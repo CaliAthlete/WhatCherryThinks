@@ -14,6 +14,23 @@ export type Receipt = {
   confidence: EvidenceConfidence;
 };
 
+export type SpecialSectionItem = {
+  heading?: string;
+  who?: string;
+  body: string;
+  evidence?: string;
+  confidence?: EvidenceConfidence | string;
+  tone_tag?: string;
+};
+
+export type SpecialSection = {
+  id: string;
+  eyebrow: string;
+  title: string;
+  summary?: string;
+  items: SpecialSectionItem[];
+};
+
 export type CharacterScorecard = {
   communication: number;
   expressiveness: number;
@@ -74,7 +91,7 @@ export type FinalReport = {
   vibe_score: number;
   vibe_score_explanation: string;
   executive_summary: string;
-  major_findings: { finding: string; confidence: EvidenceConfidence }[];
+  major_findings: { finding: string; confidence: EvidenceConfidence | string }[];
   biggest_green_flag: string;
   biggest_red_flag: string;
   most_surprising_discovery: string;
@@ -91,7 +108,7 @@ export type FinalReport = {
     closing_statement: string;
   };
   participant_profiles: CharacterProfile[];
-  relationship_dynamics: {
+  relationship_dynamics?: {
     summary: string;
     who_drives: string;
     emotional_availability: string;
@@ -99,11 +116,12 @@ export type FinalReport = {
     reciprocity: string;
     key_observations: string[];
   };
-  behavioural_patterns: { pattern: string; who: string; evidence: string; why_it_matters: string; confidence: EvidenceConfidence }[];
-  timeline: TimelinePeriod[];
-  conflict_analyses: ConflictAnalysis[];
+  behavioural_patterns?: { pattern: string; who: string; evidence: string; why_it_matters: string; confidence: EvidenceConfidence | string }[];
+  timeline?: TimelinePeriod[];
+  conflict_analyses?: ConflictAnalysis[];
+  special_sections?: SpecialSection[];
   receipts: Receipt[];
-  unexpected_discoveries: { discovery: string; evidence: string; confidence: EvidenceConfidence }[];
+  unexpected_discoveries?: { discovery: string; evidence: string; confidence: EvidenceConfidence | string }[];
   superlative_awards: { award: string; winner: string; reason: string; evidence: string; interpretive: boolean }[];
   final_verdict: {
     participant_a_takeaway: { name: string; takeaway: string };
@@ -113,6 +131,7 @@ export type FinalReport = {
   };
   meta: {
     relationship: RelationshipCategory;
+    conversation_type_id?: string;
     source: ChatSource;
     participants: string[];
     me: string;
