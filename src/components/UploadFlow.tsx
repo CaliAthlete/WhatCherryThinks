@@ -79,102 +79,213 @@ function Bubble({
 }
 
 function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }[] }) {
+  const [hover, setHover] = useState<{ x: number; y: number; date: string; count: number; levelLabel: string } | null>(null);
+
   if (dailyCounts.length === 0) {
     return <p className="text-sm text-[var(--muted)]">No dated messages found.</p>;
   }
+
   const countByDate = new Map(dailyCounts.map((d) => [d.date, d.count]));
-  const max = Math.max(1, ...dailyCounts.map((d) => d.count));
   const start = new Date(dailyCounts[0].date + "T00:00:00");
   const end = new Date(dailyCounts[dailyCounts.length - 1].date + "T00:00:00");
-  // align start to Monday
+
+  // Align grid to Monday (row 0) through Sunday (row 6)
   const startDay = start.getDay(); // 0 Sun
   const mondayOffset = startDay === 0 ? -6 : 1 - startDay;
   const gridStart = new Date(start);
   gridStart.setDate(start.getDate() + mondayOffset);
 
+  const endDay = end.getDay();
+  const sundayOffset = endDay === 0 ? 0 : 7 - endDay;
+  const gridEnd = new Date(end);
+  gridEnd.setDate(end.getDate() + sundayOffset);
+
   const cells: { date: string; count: number; inRange: boolean; month: number; day: number; year: number }[] = [];
   const cursor = new Date(gridStart);
-  while (cursor <= end || cursor.getDay() !== 1) {
+  while (cursor <= gridEnd) {
     const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`;
     const inRange = cursor >= start && cursor <= end;
-    cells.push({ date: key, count: countByDate.get(key) || 0, inRange, month: cursor.getMonth(), day: cursor.getDate(), year: cursor.getFullYear() });
+    cells.push({
+      date: key,
+      count: inRange ? (countByDate.get(key) || 0) : 0,
+      inRange,
+      month: cursor.getMonth(),
+      day: cursor.getDate(),
+      year: cursor.getFullYear(),
+    });
     cursor.setDate(cursor.getDate() + 1);
-    if (cursor > end && cursor.getDay() === 1) break;
-    if (cells.length > 560) break; // safety
+    if (cells.length > 4000) break; // safety for very long ranges
   }
 
   const weeks: typeof cells[] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
 
-  const level = (count: number) => {
-    if (count <= 0) return "bg-[var(--border)]/40";
-    const ratio = count / max;
-    if (ratio < 0.25) return "bg-[#f3c9ce] dark:bg-[#4a2328]";
-    if (ratio < 0.5) return "bg-[#ea9aa5] dark:bg-[#7a2f3a]";
-    if (ratio < 0.75) return "bg-[#d96a79] dark:bg-[#a83f4f]";
-    return "bg-[var(--cherry)]";
+  // Sensible thresholds based on distribution of active (non-zero) days
+  const activeCounts = dailyCounts.map((d) => d.count).filter((c) => c > 0).sort((a, b) => a - b);
+  const q = (p: number) => {
+    if (activeCounts.length === 0) return 1;
+    const idx = Math.min(activeCounts.length - 1, Math.max(0, Math.ceil(p * activeCounts.length) - 1));
+    return activeCounts[idx];
+  };
+  const t1 = Math.max(1, q(0.25));
+  const t2 = Math.max(t1 + 1, q(0.5));
+  const t3 = Math.max(t2 + 1, q(0.75));
+
+  const levelFor = (count: number) => {
+    if (count <= 0) return 0;
+    if (count <= t1) return 1;
+    if (count <= t2) return 2;
+    if (count <= t3) return 3;
+    return 4;
+  };
+  const levelLabel = (level: number) => {
+    if (level === 0) return "No activity";
+    if (level === 1) return "Very low activity";
+    if (level === 2) return "Low activity";
+    if (level === 3) return "Medium activity";
+    return "High activity";
+  };
+  const levelClass = (level: number) => {
+    // 0 = no messages, 4 = highest. IMPORTANT: higher = brighter/more prominent.
+    if (level === 0) return "bg-[#eadfe0] dark:bg-[#2a1f20]"; // muted/empty but visible
+    if (level === 1) return "bg-[#5a2a31] dark:bg-[#4a2328]"; // dark burgundy
+    if (level === 2) return "bg-[#8f3a46] dark:bg-[#7a2f3a]"; // muted red
+    if (level === 3) return "bg-[#d45a6c] dark:bg-[#c44d61]"; // brighter rose
+    return "bg-[#f06a82] dark:bg-[#e45a74]"; // vivid pink/red (high)
   };
 
   const monthLabels = weeks.map((week, wi) => {
-    const firstInRange = week.find((c) => c.inRange) || week[0];
-    const prev = weeks[wi - 1]?.find((c) => c.inRange) || weeks[wi - 1]?.[0];
-    const show = !prev || prev.month !== firstInRange.month || prev.year !== firstInRange.year;
-    if (!show) return "";
-    const d = new Date(firstInRange.year, firstInRange.month, 1);
-    return new Intl.DateTimeFormat("en-GB", { month: "short" }).format(d);
+    const firstInRange = week.find((c) => c.inRange);
+    const prevFirstInRange = wi > 0 ? weeks[wi - 1].find((c) => c.inRange) : undefined;
+    const month = firstInRange?.month;
+    const year = firstInRange?.year;
+    const prevMonth = prevFirstInRange?.month;
+    const prevYear = prevFirstInRange?.year;
+    const changed = firstInRange && (wi === 0 || month !== prevMonth || year !== prevYear);
+    if (!changed || month === undefined || year === undefined) return "";
+    // avoid overlap: don't show if previous label was very recent
+    const prevLabelIndex = (() => {
+      for (let i = wi - 1; i >= 0; i--) {
+        const f = weeks[i].find((c) => c.inRange);
+        const pf = i > 0 ? weeks[i - 1].find((c) => c.inRange) : undefined;
+        if (f && (i === 0 || f.month !== pf?.month || f.year !== pf?.year)) return i;
+      }
+      return -999;
+    })();
+    if (wi - prevLabelIndex < 2 && wi !== 0) return "";
+    const d = new Date(year, month, 1);
+    const monthName = new Intl.DateTimeFormat("en-GB", { month: "short" }).format(d);
+    const showYear = month === 0 || wi === 0 || (prevYear !== undefined && year !== prevYear);
+    return showYear ? `${monthName} ${year}` : monthName;
   });
 
   const dayLabels = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
   const rangeLabel = `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(start)} – ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(end)}`;
 
+  const cell = 12; // px
+  const gap = 3; // px
+
   return (
-    <div>
+    <div className="relative">
       <p className="mb-3 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">{rangeLabel}</p>
       <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 sm:p-5">
-        <div className="overflow-x-auto pb-1">
-          <div style={{ minWidth: Math.max(weeks.length * 16 + 28, 260) }}>
-            <div className="mb-1 flex gap-1 pl-7">
+        <div className="overflow-x-auto pb-2">
+          <div style={{ minWidth: Math.max(weeks.length * (cell + gap) + 34, 280) }}>
+            {/* Month labels */}
+            <div className="mb-2 flex" style={{ gap, paddingLeft: 30 }}>
               {weeks.map((_, wi) => (
-                <div key={wi} className="w-3 shrink-0 font-[family-name:var(--font-geist-mono)] text-[9px] leading-3 text-[var(--muted)]">
-                  {monthLabels[wi]}
+                <div
+                  key={wi}
+                  className="shrink-0 font-[family-name:var(--font-geist-mono)] text-[10px] leading-3 text-[var(--muted)]"
+                  style={{ width: cell }}
+                >
+                  <span className="whitespace-nowrap">{monthLabels[wi]}</span>
                 </div>
               ))}
             </div>
-            <div className="flex gap-1">
-              <div className="flex w-6 shrink-0 flex-col gap-1 pr-1">
+
+            <div className="flex" style={{ gap }}>
+              {/* Weekday labels */}
+              <div className="flex shrink-0 flex-col pr-1" style={{ gap, width: 26 }}>
                 {dayLabels.map((label, i) => (
-                  <div key={i} className="h-3 font-[family-name:var(--font-geist-mono)] text-[9px] leading-3 text-[var(--muted)]">
+                  <div
+                    key={i}
+                    className="font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]"
+                    style={{ height: cell, lineHeight: `${cell}px` }}
+                  >
                     {label}
                   </div>
                 ))}
               </div>
-              <div className="flex gap-1">
+
+              {/* Grid */}
+              <div className="flex" style={{ gap }}>
                 {weeks.map((week, wi) => (
-                  <div key={wi} className="flex flex-col gap-1">
-                    {week.map((cell) => (
-                      <div
-                        key={cell.date}
-                        title={`${cell.date}: ${cell.count} message${cell.count === 1 ? "" : "s"}`}
-                        className={`h-3 w-3 rounded-[2px] ${cell.inRange ? level(cell.count) : "bg-transparent"}`}
-                      />
-                    ))}
+                  <div key={wi} className="flex flex-col" style={{ gap }}>
+                    {week.map((d) => {
+                      const level = d.inRange ? levelFor(d.count) : -1;
+                      return (
+                        <div
+                          key={d.date}
+                          className={`rounded-[3px] ${d.inRange ? levelClass(level) : "bg-transparent"}`}
+                          style={{ width: cell, height: cell }}
+                          onMouseEnter={(e) => {
+                            if (!d.inRange) return;
+                            const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+                            setHover({
+                              x: rect.left + rect.width / 2,
+                              y: rect.top,
+                              date: d.date,
+                              count: d.count,
+                              levelLabel: levelLabel(level),
+                            });
+                          }}
+                          onMouseLeave={() => setHover(null)}
+                          aria-label={d.inRange ? `${d.date}: ${d.count} messages` : undefined}
+                        />
+                      );
+                    })}
                   </div>
                 ))}
               </div>
             </div>
           </div>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">
-          <span>Less</span>
-          <span className="h-3 w-3 rounded-[2px] bg-[var(--border)]/40" />
-          <span className="h-3 w-3 rounded-[2px] bg-[#f3c9ce] dark:bg-[#4a2328]" />
-          <span className="h-3 w-3 rounded-[2px] bg-[#ea9aa5] dark:bg-[#7a2f3a]" />
-          <span className="h-3 w-3 rounded-[2px] bg-[#d96a79] dark:bg-[#a83f4f]" />
-          <span className="h-3 w-3 rounded-[2px] bg-[var(--cherry)]" />
-          <span>More</span>
-          <span className="ml-2 text-[var(--muted)]">· darker = more messages</span>
+
+        {/* Legend */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-2 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">
+            <span>Less</span>
+            {[0, 1, 2, 3, 4].map((lvl) => (
+              <span
+                key={lvl}
+                className={`inline-block rounded-[3px] ${levelClass(lvl)}`}
+                style={{ width: cell, height: cell }}
+                aria-hidden="true"
+              />
+            ))}
+            <span>More</span>
+          </div>
+          <p className="font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">
+            Darker and brighter squares indicate more conversation activity.
+          </p>
         </div>
       </div>
+
+      {/* Tooltip */}
+      {hover && (
+        <div
+          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-[calc(100%+8px)] rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 shadow-lg"
+          style={{ left: hover.x, top: hover.y }}
+        >
+          <p className="whitespace-nowrap font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--foreground)]">
+            {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(hover.date + "T00:00:00"))}
+            {" — "}
+            {hover.count === 0 ? "No messages" : `${hover.count} message${hover.count === 1 ? "" : "s"}`}
+          </p>
+          <p className="mt-0.5 whitespace-nowrap font-[family-name:var(--font-geist-mono)] text-[9px] text-[var(--muted)]">{hover.levelLabel}</p>
+        </div>
+      )}
     </div>
   );
 }
