@@ -6,16 +6,16 @@ import { splitEditorialParagraphs, type ChatQuote, type EditorialSegment } from 
 export function WhatsAppBubble({ quote }: { quote: ChatQuote }) {
   return (
     <div className="flex w-full justify-start">
-      <div className="w-fit max-w-[85%] rounded-xl rounded-tl-sm border border-[#C5E8B0] bg-[#E7FFDB] px-4 py-2.5 text-[#111B21]">
+      <div className="w-fit max-w-[85%] rounded-xl rounded-tl-sm border border-[var(--bubble-border)] bg-[var(--bubble-bg)] px-4 py-2.5 text-[var(--bubble-ink)]">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-[11px] font-semibold text-[#14532d]">{quote.author}</span>
+          <span className="text-[11px] font-semibold text-[var(--bubble-author)]">{quote.author}</span>
           {quote.timestamp && (
-            <span className="font-[family-name:var(--font-geist-mono)] text-[10px] text-[#52604c]">
+            <span className="font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--bubble-meta)]">
               {quote.timestamp}
             </span>
           )}
         </div>
-        <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-[1.55] text-[#111B21]">
+        <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-[1.55] text-[var(--bubble-ink)]">
           {quote.content}
         </p>
       </div>

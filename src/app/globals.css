@@ -13,7 +13,12 @@
   --cherry-soft: #f6e7e9;
 }
 
+:root {
+  color-scheme: light;
+}
+
 [data-theme="dark"] {
+  color-scheme: dark;
   --background: #141211;
   --foreground: #f3eeea;
   --muted: #a8a29d;
@@ -33,14 +38,34 @@ body {
 /* Editorial report palette (paper-first, WhatBrandonThinks aesthetic) */
 :root {
   --paper: #faf9f6;
+  --paper-surface: #ffffff;
   --paper-ink: #1f2937;
   --paper-muted: #6b7280;
   --paper-rule: #e5e2dc;
   --paper-accent: #c84b5c;
+  --positive: #047857;
+  --caution: #b45309;
   --bubble-bg: #e7ffdb;
   --bubble-border: #c5e8b0;
   --bubble-ink: #111b21;
   --bubble-meta: #52604c;
+  --bubble-author: #14532d;
+}
+
+[data-theme="dark"] {
+  --paper: #141416;
+  --paper-surface: #1c1b1a;
+  --paper-ink: #eceae6;
+  --paper-muted: #9ca3af;
+  --paper-rule: #2f2d2c;
+  --paper-accent: #e06a79;
+  --positive: #6ee7b7;
+  --caution: #fcd34d;
+  --bubble-bg: #1f3a2a;
+  --bubble-border: #2e5740;
+  --bubble-ink: #e8efe9;
+  --bubble-meta: #a7c4ae;
+  --bubble-author: #86efac;
 }
 
 @layer utilities {
@@ -92,6 +117,21 @@ body {
 }
 
 @media print {
+  :root,
+  [data-theme="dark"] {
+    --paper: #ffffff;
+    --paper-surface: #ffffff;
+    --paper-ink: #1f2937;
+    --paper-muted: #6b7280;
+    --paper-rule: #e5e2dc;
+    --paper-accent: #c84b5c;
+    --bubble-bg: #e7ffdb;
+    --bubble-border: #c5e8b0;
+    --bubble-ink: #111b21;
+    --bubble-meta: #52604c;
+    --bubble-author: #14532d;
+  }
+
   html,
   body,
   .editorial-report {

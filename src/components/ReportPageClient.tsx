@@ -89,7 +89,7 @@ function Section({
       <EditorialDivider />
       <div className="mt-10 flex flex-col items-center text-center">
         <span
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-white text-base text-[#374151]"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-[var(--paper-surface)] text-base text-[var(--paper-ink)]"
           aria-hidden="true"
         >
           {icon ?? "✦"}
@@ -120,8 +120,8 @@ function ScoreRow({ label, value }: { label: string; value: number }) {
 
 function confidenceTone(c?: string) {
   const v = (c || "").toLowerCase();
-  if (v === "high") return "text-emerald-700";
-  if (v === "low") return "text-amber-700";
+  if (v === "high") return "text-[var(--positive)]";
+  if (v === "low") return "text-[var(--caution)]";
   return "text-[var(--paper-muted)]";
 }
 
@@ -275,19 +275,20 @@ export default function ReportPageClient() {
           <Section key={sec.id} id="judge" eyebrow={sec.eyebrow} title={sec.title} icon={icon}>
             <EditorialText text={r.judge.intro} />
             <EditorialText text={r.judge.case_summary} className="mt-6" />
-            <div className="stat-grid mt-8 grid gap-8 sm:grid-cols-2">
-              <div className="avoid-break border-t border-[var(--paper-rule)] pt-4">
+            {/* Masonry columns let shorter blocks pack upward with no blank rows */}
+            <div className="stat-grid mt-8 sm:columns-2 sm:[column-gap:2rem]">
+              <div className="avoid-break mb-8 break-inside-avoid border-t border-[var(--paper-rule)] pt-4">
                 <p className="editorial-label">Most significant evidence</p>
                 <EditorialText text={r.judge.most_significant_evidence} className="mt-2" />
               </div>
-              <div className="avoid-break border-t border-[var(--paper-rule)] pt-4">
+              <div className="avoid-break mb-8 break-inside-avoid border-t border-[var(--paper-rule)] pt-4">
                 <p className="editorial-label">Arguments</p>
-                <p className="mt-3 text-sm font-medium text-emerald-700">For {r.meta.me}</p>
+                <p className="mt-3 text-sm font-medium text-[var(--positive)]">For {r.meta.me}</p>
                 <EditorialText text={r.judge.argument_for_a} className="mt-1" />
                 <p className="mt-4 text-sm font-medium text-[var(--paper-accent)]">Against {r.meta.me}</p>
                 <EditorialText text={r.judge.argument_against_a} className="mt-1" />
               </div>
-              <div className="avoid-break border-t border-[var(--paper-rule)] pt-4">
+              <div className="avoid-break mb-8 break-inside-avoid border-t border-[var(--paper-rule)] pt-4">
                 <p className="editorial-label">For {isGroup ? "the rest of the group" : otherName}</p>
                 <EditorialText text={r.judge.argument_for_b} className="mt-1" />
                 <p className="mt-4 text-sm font-medium text-[var(--paper-accent)]">Against {isGroup ? "the rest of the group" : otherName}</p>
@@ -630,14 +631,14 @@ export default function ReportPageClient() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-white px-5 text-xs font-medium text-[var(--paper-ink)] transition-colors hover:border-[var(--paper-accent)] hover:text-[var(--paper-accent)]"
+              className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-[var(--paper-surface)] px-5 text-xs font-medium text-[var(--paper-ink)] transition-colors hover:border-[var(--paper-accent)] hover:text-[var(--paper-accent)]"
             >
               Download PDF
             </button>
             <button
               type="button"
               onClick={() => data && generate(data)}
-              className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-white px-5 text-xs font-medium text-[var(--paper-ink)] transition-colors hover:border-[var(--paper-accent)] hover:text-[var(--paper-accent)]"
+              className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-[var(--paper-surface)] px-5 text-xs font-medium text-[var(--paper-ink)] transition-colors hover:border-[var(--paper-accent)] hover:text-[var(--paper-accent)]"
             >
               Re-analyse
             </button>

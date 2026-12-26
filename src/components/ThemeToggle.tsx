@@ -25,11 +25,14 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      aria-label="Toggle light and dark mode"
-      className="fixed right-4 top-4 z-50 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-colors hover:border-[var(--cherry)]"
+      aria-label={mounted && theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      className="print:hidden fixed right-4 top-4 z-50 inline-flex h-10 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 text-[var(--foreground)] shadow-sm transition-colors hover:border-[var(--cherry)]"
     >
-      <span className="font-[family-name:var(--font-geist-mono)] text-xs" aria-hidden="true">
+      <span className="text-sm leading-none" aria-hidden="true">
         {mounted ? (theme === "dark" ? "☀" : "☾") : "◐"}
+      </span>
+      <span className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em]">
+        {mounted ? (theme === "dark" ? "Light" : "Dark") : "Theme"}
       </span>
     </button>
   );
