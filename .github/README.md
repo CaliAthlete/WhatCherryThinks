@@ -47,4 +47,4 @@ GEMINI_MODEL=gemini-flash-latest   # optional
 npm run dev   # http://localhost:3000
 ```
 
-Deploy to Vercel with **Root Directory** set to `web` and `GEMINI_API_KEY` as an environment variable. Reports are AI-generated for fun, not psychological diagnosis.
+Deploy to Vercel with `GEMINI_API_KEY` set as an environment variable. The root `vercel.json` points Vercel at `web/` automatically (or set **Root Directory** to `web` in Project Settings). Reports are AI-generated for fun, not psychological diagnosis.
