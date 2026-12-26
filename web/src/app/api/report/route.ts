@@ -3,6 +3,7 @@ import { buildSample } from "@/lib/sampleMessages";
 import type { ParsedMessage } from "@/lib/parseWhatsApp";
 import { computeStats, type ChatStats } from "@/lib/stats";
 import { normalizeInlineQuotes } from "@/lib/quoteParser";
+import { extractJson } from "@/lib/extractJson";
 import { callGemini } from "@/lib/gemini";
 import { buildReportPrompt } from "@/prompts";
 import { getConversationTypeConfig, RELATIONSHIP_TO_ID } from "@/config/conversationTypes";
@@ -22,48 +23,6 @@ function n(v: unknown, fallback = 0): number {
 }
 function arr(v: unknown): unknown[] {
   return Array.isArray(v) ? v : [];
-}
-
-function extractJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    const candidate = (fence ? fence[1] : text).trim();
-    const start = candidate.indexOf("{");
-    const end = candidate.lastIndexOf("}");
-    if (start >= 0 && end > start) {
-      try {
-        return JSON.parse(candidate.slice(start, end + 1));
-      } catch {
-        // fall through to repair
-      }
-    }
-    if (start >= 0) {
-      let str = candidate.slice(start).trim().replace(/,\s*$/, "");
-      const stack: string[] = [];
-      let inStr = false;
-      let esc = false;
-      for (let i = 0; i < str.length; i++) {
-        const ch = str[i];
-        if (inStr) {
-          if (esc) esc = false;
-          else if (ch === "\\") esc = true;
-          else if (ch === '"') inStr = false;
-          continue;
-        }
-        if (ch === '"') inStr = true;
-        else if (ch === "{") stack.push("}");
-        else if (ch === "[") stack.push("]");
-        else if (ch === "}" || ch === "]") stack.pop();
-      }
-      if (inStr) str += '"';
-      str = str.replace(/,\s*$/, "");
-      while (stack.length) str += stack.pop();
-      return JSON.parse(str);
-    }
-    throw new Error("Model did not return valid JSON");
-  }
 }
 
 type Body = {
@@ -344,16 +303,18 @@ export async function POST(req: Request) {
     sample,
   });
 
-  const gemini = await callGemini(apiKey, {
+  const geminiBody = {
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: {
-      temperature: 0.9,
+      temperature: 0.6,
       topP: 0.95,
-      maxOutputTokens: 8192,
+      maxOutputTokens: 16384,
       responseMimeType: "application/json",
     },
-  });
+  };
+
+  const gemini = await callGemini(apiKey, geminiBody);
   if (!gemini.ok) {
     const hint = gemini.status === 429
       ? "You've hit the Gemini rate limit. Wait a moment and try Re-analyse."
@@ -363,19 +324,37 @@ export async function POST(req: Request) {
       { status: 502 }
     );
   }
-  const { text, finishReason } = gemini;
 
   let parsed: unknown;
+  let finishReason = gemini.finishReason;
   try {
-    parsed = extractJson(text);
-  } catch (err: unknown) {
-    const detail = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({
-      error: "Failed to parse Gemini response as JSON.",
-      detail,
-      finishReason,
-      hint: finishReason === "MAX_TOKENS" ? "The model output was cut off. Try again." : undefined,
-    }, { status: 502 });
+    parsed = extractJson(gemini.text);
+  } catch {
+    // Retry once with stricter JSON-only instructions and a lower temperature.
+    const strict = "\n\nCRITICAL: Output ONLY strict RFC-8259 JSON. Every object key MUST be double-quoted. No markdown, no bullet points, no comments, no unquoted keys, no trailing commas. Close every object and array.";
+    const retry = await callGemini(apiKey, {
+      ...geminiBody,
+      systemInstruction: { parts: [{ text: system + strict }] },
+      contents: [{ role: "user", parts: [{ text: prompt + strict }] }],
+      generationConfig: { ...geminiBody.generationConfig, temperature: 0.2 },
+    });
+    if (!retry.ok) {
+      return NextResponse.json(
+        { error: "Gemini API error.", status: retry.status, detail: retry.detail, hint: "Gemini is temporarily busy. Try Re-analyse in a moment." },
+        { status: 502 }
+      );
+    }
+    finishReason = retry.finishReason;
+    try {
+      parsed = extractJson(retry.text);
+    } catch (err: unknown) {
+      return NextResponse.json({
+        error: "Failed to parse Gemini response as JSON.",
+        detail: err instanceof Error ? err.message : String(err),
+        finishReason,
+        hint: "Gemini returned malformed JSON twice. Try Re-analyse in a moment.",
+      }, { status: 502 });
+    }
   }
 
   const report = normalizeReport(parsed, { relationship, source: body.source, me: body.me, participants: body.participants, stats });
