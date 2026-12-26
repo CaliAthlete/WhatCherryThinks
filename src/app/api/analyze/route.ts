@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { callGemini } from "@/lib/gemini";
 import type {
   AnalyzeRequest,
   AnalysisReport,
@@ -273,9 +274,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "stats and sample are required." }, { status: 400 });
   }
 
-  const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
   const prompt = buildPrompt(body);
 
   const geminiBody = {
@@ -338,50 +336,14 @@ export async function POST(req: Request) {
     },
   };
 
-  let geminiRes: Response;
-  try {
-    geminiRes = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(geminiBody),
-    });
-  } catch (err: unknown) {
-    const detail = err instanceof Error ? err.message : String(err);
+  const gemini = await callGemini(apiKey, geminiBody);
+  if (!gemini.ok) {
     return NextResponse.json(
-      { error: "Failed to reach Gemini API.", detail },
+      { error: "Gemini API error.", status: gemini.status, detail: gemini.detail },
       { status: 502 }
     );
   }
-
-  if (!geminiRes.ok) {
-    const errText = await geminiRes.text().catch(() => "");
-    return NextResponse.json(
-      { error: "Gemini API error.", status: geminiRes.status, detail: errText.slice(0, 500) },
-      { status: 502 }
-    );
-  }
-
-  const geminiData: unknown = await geminiRes.json();
-  const dataObj = asObj(geminiData);
-  const candidates = Array.isArray(dataObj?.candidates) ? (dataObj?.candidates as unknown[]) : [];
-  const first = asObj(candidates[0]);
-  const content = asObj(first?.content);
-  const parts = Array.isArray(content?.parts) ? (content?.parts as unknown[]) : [];
-  const text = parts
-    .map((p) => {
-      const po = asObj(p);
-      return typeof po?.text === "string" ? po.text : "";
-    })
-    .join("");
-
-  const finishReason = typeof first?.finishReason === "string" ? first.finishReason : null;
-
-  if (!text) {
-    return NextResponse.json(
-      { error: "Gemini returned an empty response.", raw: finishReason },
-      { status: 502 }
-    );
-  }
+  const { text, finishReason } = gemini;
 
   let parsed: unknown;
   try {

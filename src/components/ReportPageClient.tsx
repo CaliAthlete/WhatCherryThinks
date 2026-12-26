@@ -193,7 +193,10 @@ export default function ReportPageClient() {
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json?.hint ? `${json.error} ${json.hint}` : (json?.error || "Failed to generate report."));
+      if (!res.ok) {
+        const message = json?.hint ? `${json.error}: ${json.hint}` : (json?.error || "Failed to generate report.");
+        throw new Error(message);
+      }
       setReport(json.report as FinalReport);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Failed to generate report.");

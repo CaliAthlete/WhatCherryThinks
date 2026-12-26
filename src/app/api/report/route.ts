@@ -3,6 +3,7 @@ import { buildSample } from "@/lib/sampleMessages";
 import type { ParsedMessage } from "@/lib/parseWhatsApp";
 import { computeStats, type ChatStats } from "@/lib/stats";
 import { normalizeInlineQuotes } from "@/lib/quoteParser";
+import { callGemini } from "@/lib/gemini";
 import { buildReportPrompt } from "@/prompts";
 import { getConversationTypeConfig, RELATIONSHIP_TO_ID } from "@/config/conversationTypes";
 import type { RelationshipCategory } from "@/lib/flow";
@@ -343,49 +344,26 @@ export async function POST(req: Request) {
     sample,
   });
 
-  const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  let geminiRes: Response;
-  try {
-    geminiRes = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.9,
-          topP: 0.95,
-          maxOutputTokens: 8192,
-          responseMimeType: "application/json",
-        },
-      }),
-    });
-  } catch (err: unknown) {
-    const detail = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: "Failed to reach Gemini API.", detail }, { status: 502 });
+  const gemini = await callGemini(apiKey, {
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.9,
+      topP: 0.95,
+      maxOutputTokens: 8192,
+      responseMimeType: "application/json",
+    },
+  });
+  if (!gemini.ok) {
+    const hint = gemini.status === 429
+      ? "You've hit the Gemini rate limit. Wait a moment and try Re-analyse."
+      : "Gemini is temporarily busy. Try Re-analyse in a moment.";
+    return NextResponse.json(
+      { error: "Gemini API error.", status: gemini.status, detail: gemini.detail, hint },
+      { status: 502 }
+    );
   }
-
-  if (!geminiRes.ok) {
-    const errText = await geminiRes.text().catch(() => "");
-    return NextResponse.json({ error: "Gemini API error.", status: geminiRes.status, detail: errText.slice(0, 800) }, { status: 502 });
-  }
-
-  const geminiData: unknown = await geminiRes.json();
-  const dataObj = asObj(geminiData);
-  const candidates = Array.isArray(dataObj?.candidates) ? (dataObj.candidates as unknown[]) : [];
-  const first = asObj(candidates[0]);
-  const content = asObj(first?.content);
-  const parts = Array.isArray(content?.parts) ? (content.parts as unknown[]) : [];
-  const text = parts.map((p) => {
-    const po = asObj(p);
-    return typeof po?.text === "string" ? po.text : "";
-  }).join("");
-  const finishReason = typeof first?.finishReason === "string" ? first.finishReason : null;
-  if (!text) {
-    return NextResponse.json({ error: "Gemini returned an empty response.", finishReason }, { status: 502 });
-  }
+  const { text, finishReason } = gemini;
 
   let parsed: unknown;
   try {
