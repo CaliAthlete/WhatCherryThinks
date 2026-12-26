@@ -23,25 +23,25 @@ export default function AnalyzeTypePage() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-6 py-16 text-[var(--foreground)] sm:px-10">
+    <main className="min-h-screen bg-[var(--background)] px-6 py-16 text-center text-[var(--foreground)] sm:px-10">
       <div className="mx-auto w-full max-w-3xl">
         <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.22em] text-[var(--cherry)]">
           Step 1 of 3
         </p>
-        <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
+        <h1 className="editorial-serif mt-4 text-4xl sm:text-5xl">
           What kind of chat are we analysing?
         </h1>
-        <p className="mt-4 max-w-xl text-base leading-7 text-[var(--muted)]">
+        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-[var(--muted)]">
           Pick the vibe. It shapes how the report reads the room.
         </p>
 
-        <div className="mt-10 grid gap-3 sm:grid-cols-2">
+        <div className="mt-10 grid gap-3 text-left sm:grid-cols-2">
           {OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
               onClick={() => choose(opt.value)}
-              className={`group flex items-start gap-4 rounded-2xl border px-5 py-5 text-left transition-all hover:border-[var(--cherry)] hover:bg-[var(--card)] ${
+              className={`group flex items-start gap-4 rounded-2xl border px-5 py-5 transition-all hover:border-[var(--cherry)] hover:bg-[var(--card)] ${
                 selected === opt.value
                   ? "border-[var(--cherry)] bg-[var(--cherry-soft)]"
                   : "border-[var(--border)] bg-[var(--card)]/60"

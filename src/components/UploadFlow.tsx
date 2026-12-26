@@ -1,13 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { parseWhatsApp, type ParsedMessage, type ParseResult } from "@/lib/parseWhatsApp";
 import { parseInstagram } from "@/lib/parseInstagram";
-import { computeStats, formatShareInt } from "@/lib/stats";
+import { computeStats, formatShareInt, type ChatStats } from "@/lib/stats";
+import { filterMessagesBySenders, getDetectedSenders, type DetectedSender } from "@/lib/participants";
+import { readChatZip } from "@/lib/unzip";
 import { patchFlow, readFlow, saveFlowData, type ChatSource, type RelationshipCategory } from "@/lib/flow";
 
-type Phase = "upload" | "confirm" | "stats";
+type Phase = "upload" | "participants" | "stats";
+type ActiveData = {
+  me: string;
+  messages: ParsedMessage[];
+  participants: string[];
+  stats: ChatStats;
+};
 
 function fmtDateTime(d: Date | null): string {
   if (!d) return "";
@@ -180,7 +188,7 @@ function Heatmap({ dailyCounts }: { dailyCounts: { date: string; count: number }
   const gap = 4; // px
 
   return (
-    <div className="relative">
+    <div className="relative text-left">
       <p className="mb-3 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">{rangeLabel}</p>
       <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4 sm:p-5">
         <div className="overflow-x-auto pb-2">
@@ -298,7 +306,9 @@ export default function UploadFlow() {
   const [phase, setPhase] = useState<Phase>("upload");
   const [error, setError] = useState<string | null>(null);
   const [parseResult, setParseResult] = useState<ParseResult | null>(null);
+  const [senders, setSenders] = useState<DetectedSender[]>([]);
   const [me, setMe] = useState<string | null>(null);
+  const [activeData, setActiveData] = useState<ActiveData | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -313,36 +323,52 @@ export default function UploadFlow() {
     setSource(flow.source);
   }, [router]);
 
-  const stats = useMemo(() => (parseResult ? computeStats(parseResult.messages) : null), [parseResult]);
+  const stats = activeData?.stats ?? null;
+  const checkedSenders = senders.filter((s) => s.checked);
 
   const onFile = async (file: File) => {
     if (!source) return;
     setError(null);
+    setActiveData(null);
     const name = file.name.toLowerCase();
-    if (source === "whatsapp" && !name.endsWith(".txt")) {
-      setError("Please upload a WhatsApp .txt export.");
+    if (source === "whatsapp" && !name.endsWith(".txt") && !name.endsWith(".zip")) {
+      setError("Please upload a WhatsApp .txt or .zip export.");
       return;
     }
     if (source === "instagram" && !name.endsWith(".json")) {
       setError("Please upload the Instagram message .json export (like message_1.json).");
       return;
     }
-    const text = await file.text();
+
+    let text: string;
+    try {
+      if (name.endsWith(".zip")) {
+        text = await readChatZip(await file.arrayBuffer());
+      } else {
+        text = await file.text();
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Couldn't read that file.");
+      return;
+    }
+
     const result = source === "instagram" ? parseInstagram(text) : parseWhatsApp(text);
     if (result.messages.length === 0) {
       setError(source === "instagram"
         ? "Couldn't find messages in that JSON. Make sure it's the Instagram messages file (message_1.json)."
-        : "Couldn't find WhatsApp messages in that file. Make sure it's a WhatsApp .txt export.");
+        : "Couldn't find WhatsApp messages in that file. Make sure it's a WhatsApp .txt or .zip export.");
       return;
     }
     if (result.participants.length < 2) {
       setError("Found messages, but only one participant. This works best with a conversation between two or more people.");
       return;
     }
+    const detected = getDetectedSenders(result.messages);
     setParseResult(result);
+    setSenders(detected);
     setFileName(file.name);
-    setMe(result.participants[0]);
-    setPhase("confirm");
+    setMe(detected.find((s) => s.isMe)?.name ?? result.participants[0]);
+    setPhase("participants");
   };
 
   const onDrop = async (e: React.DragEvent<HTMLDivElement>) => {
@@ -360,18 +386,42 @@ export default function UploadFlow() {
     if (e.type === "dragleave") setDragActive(false);
   };
 
-  const createReport = () => {
-    if (!parseResult || !stats || !me || !relationship || !source) return;
-    patchFlow({ me });
+  const prepareFilteredData = (): ActiveData | null => {
+    if (!parseResult || !relationship || !source || checkedSenders.length < 2 || !me) return null;
+    const selectedNames = checkedSenders.map((s) => s.name);
+    const selectedMe = selectedNames.includes(me) ? me : selectedNames[0];
+    const messages = filterMessagesBySenders(parseResult.messages, selectedNames);
+    const filteredStats = computeStats(messages);
+    return { me: selectedMe, messages, participants: selectedNames, stats: filteredStats };
+  };
+
+  const persistFilteredData = (data: ActiveData) => {
+    if (!relationship || !source) return;
+    patchFlow({ me: data.me });
     saveFlowData({
       relationship,
       source,
-      me,
-      participants: parseResult.participants,
-      messages: parseResult.messages,
-      stats,
+      me: data.me,
+      participants: data.participants,
+      messages: data.messages,
+      stats: data.stats,
       fileName,
     });
+  };
+
+  const createReport = () => {
+    const data = prepareFilteredData();
+    if (!data || !me) return;
+    persistFilteredData(data);
+    setActiveData(data);
+    router.push("/report");
+  };
+
+  const previewStats = () => {
+    const data = prepareFilteredData();
+    if (!data) return;
+    persistFilteredData(data);
+    setActiveData(data);
     setPhase("stats");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -384,22 +434,28 @@ export default function UploadFlow() {
     return <main className="min-h-screen bg-[var(--background)]" />;
   }
 
-  const accept = source === "whatsapp" ? ".txt,text/plain" : ".json,application/json";
+  const accept = source === "whatsapp" ? ".txt,.zip,text/plain,application/zip" : ".json,application/json";
   const title = source === "whatsapp" ? "Upload your WhatsApp chat" : "Upload your Instagram chat";
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-6 py-16 text-[var(--foreground)] sm:px-10">
-      <div className="mx-auto w-full max-w-5xl">
+    <main className="min-h-screen bg-[var(--background)] px-6 py-16 text-center text-[var(--foreground)] sm:px-10">
+      <div className="mx-auto w-full max-w-3xl">
         <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.22em] text-[var(--cherry)]">
           Step 3 of 3 · {source === "whatsapp" ? "WhatsApp" : "Instagram"} · {relationship}
         </p>
-        <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
-          {phase === "stats" ? "The basics, laid bare." : title}
-        </h1>
-        <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--muted)]">
+        <h1 className="editorial-serif mt-4 text-4xl sm:text-5xl">
           {phase === "stats"
-            ? "Here’s what the numbers say before the full investigation."
-            : "Drop the export file, tell us who you are, and we’ll build the report."}
+            ? "The basics, laid bare."
+            : phase === "participants"
+              ? "Confirm participants"
+              : title}
+        </h1>
+        <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[var(--muted)]">
+          {phase === "stats"
+            ? "Here’s what the numbers say for the people you selected."
+            : phase === "participants"
+              ? "Choose who belongs in this analysis. Unchecked senders are removed before any stats or AI reading."
+              : "Drop the export file, confirm who's in it, and we'll build the report."}
         </p>
 
         {error && (
@@ -409,7 +465,7 @@ export default function UploadFlow() {
         )}
 
         {phase === "upload" && (
-          <div className="mt-8 max-w-2xl">
+          <div className="mx-auto mt-8 max-w-2xl">
             <div
               onDragEnter={onDrag}
               onDragOver={onDrag}
@@ -430,7 +486,7 @@ export default function UploadFlow() {
                 </svg>
               </div>
               <p className="mt-4 text-sm font-medium text-[var(--foreground)]">
-                Drop your {source === "whatsapp" ? "WhatsApp .txt" : "Instagram .json"} file here
+                Drop your {source === "whatsapp" ? "WhatsApp .txt or .zip" : "Instagram .json"} file here
               </p>
               <p className="mt-2 max-w-sm text-xs leading-5 text-[var(--muted)]">
                 or click to browse. Parsed locally in your browser.
@@ -442,38 +498,88 @@ export default function UploadFlow() {
           </div>
         )}
 
-        {phase === "confirm" && parseResult && (
-          <div className="mt-8 max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6">
-            <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.16em] text-[var(--muted)]">
-              {fileName} · {parseResult.messages.length} messages · {parseResult.participants.length} people
-            </p>
-            <h2 className="mt-3 text-2xl font-semibold tracking-tight">Who are you?</h2>
-            <p className="mt-2 text-sm text-[var(--muted)]">We&apos;ll frame the report from your side.</p>
-            <div className="mt-5 space-y-2">
-              {parseResult.participants.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => setMe(name)}
-                  className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition-colors ${
-                    me === name ? "border-[var(--cherry)] bg-[var(--cherry-soft)]" : "border-[var(--border)] bg-[var(--background)] hover:border-[var(--muted)]"
-                  }`}
-                >
-                  <span className="text-sm font-medium">{name}</span>
-                  {me === name && <span className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--cherry)]">you</span>}
-                </button>
-              ))}
+        {phase === "participants" && parseResult && (
+          <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 text-left">
+            <div className="text-center">
+              <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.16em] text-[var(--muted)]">
+                {fileName} · {parseResult.messages.length.toLocaleString()} messages · {senders.length} detected senders
+              </p>
+              <h2 className="editorial-serif mt-3 text-2xl">Who&apos;s in this chat?</h2>
+              <p className="mt-2 text-sm text-[var(--muted)]">
+                Uncheck anyone you don&apos;t want in the report, and mark which sender is you.
+              </p>
             </div>
-            <div className="mt-6 flex items-center justify-between gap-3">
-              <button type="button" onClick={() => { setPhase("upload"); setParseResult(null); setError(null); }} className="text-sm text-[var(--muted)] underline decoration-[var(--border)] underline-offset-4 hover:text-[var(--foreground)]">Start over</button>
-              <button type="button" onClick={createReport} disabled={!me} className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--cherry)] px-6 text-sm font-medium text-white transition-colors hover:bg-[var(--cherry-dark)] disabled:opacity-50">
-                Create my report
-              </button>
+
+            <div className="mt-5 space-y-2">
+              {senders.map((sender) => {
+                const isSelectedMe = me === sender.name;
+                return (
+                  <div
+                    key={sender.name}
+                    className={`flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 transition-colors ${
+                      sender.checked ? "border-[var(--cherry)]/60 bg-[var(--cherry-soft)]/40" : "border-[var(--border)] bg-[var(--background)]"
+                    }`}
+                  >
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={sender.checked}
+                        onChange={() =>
+                          setSenders((prev) =>
+                            prev.map((s) => (s.name === sender.name ? { ...s, checked: !s.checked } : s))
+                          )
+                        }
+                        className="h-4 w-4 shrink-0 accent-[var(--cherry)]"
+                      />
+                      <span className="truncate text-sm font-medium">
+                        {sender.name}
+                        {isSelectedMe && (
+                          <span className="ml-2 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--cherry)]">(YOU)</span>
+                        )}
+                      </span>
+                      <span className="ml-auto shrink-0 rounded-full bg-[var(--card)] px-2.5 py-0.5 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">
+                        {sender.messageCount.toLocaleString()} {sender.messageCount === 1 ? "message" : "messages"}
+                      </span>
+                    </label>
+                    <label className="flex shrink-0 cursor-pointer items-center gap-1.5 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.08em] text-[var(--muted)]">
+                      <input
+                        type="radio"
+                        name="this-is-me"
+                        checked={isSelectedMe}
+                        onChange={() => {
+                          setMe(sender.name);
+                          setSenders((prev) =>
+                            prev.map((s) => (s.name === sender.name ? { ...s, checked: true } : s))
+                          );
+                        }}
+                        className="h-3.5 w-3.5 accent-[var(--cherry)]"
+                      />
+                      This is me
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="mt-4 text-center font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--muted)]">
+              {checkedSenders.length} of {senders.length} senders selected · select at least 2
+            </p>
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
+              <button type="button" onClick={() => { setPhase("upload"); setParseResult(null); setSenders([]); setError(null); }} className="text-sm text-[var(--muted)] underline decoration-[var(--border)] underline-offset-4 hover:text-[var(--foreground)]">Start over</button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={previewStats} disabled={checkedSenders.length < 2} className="text-xs text-[var(--muted)] underline decoration-[var(--border)] underline-offset-4 hover:text-[var(--foreground)] disabled:opacity-40">
+                  Preview stats first
+                </button>
+                <button type="button" onClick={createReport} disabled={checkedSenders.length < 2 || !me} className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--cherry)] px-6 text-sm font-medium text-white transition-colors hover:bg-[var(--cherry-dark)] disabled:opacity-50">
+                  Generate Report
+                </button>
+              </div>
             </div>
           </div>
         )}
-        {phase === "stats" && stats && me && parseResult && source && (
-          <div className="mt-8 space-y-6">
+        {phase === "stats" && stats && me && activeData && source && (
+          <div className="mx-auto mt-8 max-w-3xl space-y-6 text-left">
             {/* Heatmap */}
             <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6">
               <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.18em] text-[var(--cherry)]">Every day you talked</p>
@@ -488,7 +594,7 @@ export default function UploadFlow() {
             <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6">
               <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.18em] text-[var(--cherry)]">Who showed up</p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight">Texts sent & conversation starters</h2>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <div className="stat-grid mt-6 grid gap-4 sm:grid-cols-2">
                 {stats.participants.map((p) => {
                   const isMe = p.name === me;
                   return (
@@ -516,7 +622,7 @@ export default function UploadFlow() {
             </section>
 
             {/* Activity highlights */}
-            <section className="grid gap-4 sm:grid-cols-3">
+            <section className="stat-grid grid gap-4 sm:grid-cols-3">
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
                 <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">Most messages in a day</p>
                 <p className="mt-2 text-2xl font-semibold tracking-tight">{stats.mostActiveDay?.count ?? "—"}</p>

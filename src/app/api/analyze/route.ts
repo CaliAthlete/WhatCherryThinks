@@ -65,7 +65,7 @@ Context:
 Per-person stats (computed from the full chat):
 ${statLines}
 
-You will be given sampled excerpts from the chat (first messages, busiest-week window, last messages). They may overlap. Base your analysis on these excerpts AND the stats. When citing receipts, you MUST quote exact messages that appear in the excerpts (copy the quote text verbatim) and attribute the correct author and timestamp.
+You will be given sampled excerpts from the chat (first messages, busiest-week window, last messages). They may overlap. Base your analysis on these excerpts AND the stats. Weave 1–2 verbatim chat quotes into each narrative paragraph using [[QUOTE|exact author|timestamp as shown|exact message text]] so they render inline as WhatsApp bubbles. When citing receipts, you MUST quote exact messages that appear in the excerpts (copy the quote text verbatim) and attribute the correct author and timestamp. Never write plain-text "EVIDENCE: [timestamp] Name: '...'" blocks.
 
 ${sampleBlock("=== EXCERPT: FIRST 80 MESSAGES ===", sample.first)}
 

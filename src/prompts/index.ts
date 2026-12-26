@@ -64,7 +64,9 @@ ${statLines}
 IMPORTANT EVIDENCE NOTE:
 - You are given sampled excerpts (first messages, busiest-week window, last messages). They may overlap.
 - Base your analysis on these excerpts AND the stats.
+- Weave 1–2 verbatim chat quotes directly into the narrative paragraphs of EVERY section using the [[QUOTE|author|timestamp|exact message text]] token so they render inline as WhatsApp chat bubbles.
 - When citing receipts, you MUST quote exact messages that appear in the excerpts (copy the quote text verbatim) and attribute the correct author and timestamp.
+- Never use plain-text "EVIDENCE" blocks for cited messages; use the inline quote token instead.
 - If an important pattern is suggested by stats but not visible in excerpts, say "based on overall stats / pattern in the chat" rather than inventing a quote.
 
 ${sampleBlock("=== EXCERPT: FIRST 80 MESSAGES ===", input.sample.first)}

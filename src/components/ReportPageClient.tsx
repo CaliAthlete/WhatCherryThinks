@@ -6,8 +6,9 @@ import { readFlowData } from "@/lib/flow";
 import type { ChatStats } from "@/lib/stats";
 import type { ParsedMessage } from "@/lib/parseWhatsApp";
 import type { FinalReport, SpecialSection } from "@/lib/reportTypes";
-import { getConversationTypeConfig } from "@/config/conversationTypes";
-import type { SectionDef } from "@/config/conversationTypes";
+import type { ChatQuote } from "@/lib/quoteParser";
+import { getConversationTypeConfig, type SectionDef } from "@/config/conversationTypes";
+import EditorialText, { WhatsAppBubble } from "@/components/EditorialText";
 
 type Stored = {
   relationship: string;
@@ -19,18 +20,87 @@ type Stored = {
   fileName?: string;
 };
 
-function Section({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children: React.ReactNode }) {
+const SECTION_ICONS: Record<string, string> = {
+  judge: "⚖",
+  summary: "✦",
+  characters: "☺",
+  receipts: "❞",
+  awards: "★",
+  verdict: "✧",
+  timeline: "◷",
+  love_dynamics: "♡",
+  fight_files: "⚡",
+  cringe_meter: "◕",
+  flirting_investigation: "♥",
+  emotional_investment: "◐",
+  memorable_moments: "✺",
+  group_hierarchy: "♛",
+  roast_hall_of_fame: "✹",
+  chaos_files: "✺",
+  nsfw_moments: "♨",
+  friendship_dynamics: "∞",
+  friendship_balance: "⚖",
+  disagreement_files: "⚡",
+  personality_dynamics: "◑",
+  friendship_evolution: "◷",
+  support_system: "♡",
+  family_roles: "⌂",
+  who_talks_about_what: "✎",
+  family_personalities: "☺",
+  wholesome_moments: "✿",
+  family_connection: "⌂",
+  workplace_hierarchy: "♛",
+  team_activity: "◷",
+  productivity_patterns: "◈",
+  office_personalities: "☺",
+  resignation_radar: "◎",
+  project_coordination: "⌘",
+  conversation_identity: "✦",
+  participant_dossiers: "☺",
+  interaction_patterns: "∞",
+  custom_categories: "✧",
+};
+
+function EditorialDivider() {
   return (
-    <section id={id} className="scroll-mt-24 border-b border-[var(--border)] px-6 py-10 sm:px-10">
-      <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.2em] text-[var(--cherry)]">{eyebrow}</p>
-      <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>
-      <div className="mt-6">{children}</div>
-    </section>
+    <div className="flex items-center justify-center gap-3" aria-hidden="true">
+      <span className="h-px w-16 bg-[var(--paper-rule)] sm:w-24" />
+      <span className="text-[11px] tracking-[0.3em] text-[var(--paper-muted)]">· · ·</span>
+      <span className="h-px w-16 bg-[var(--paper-rule)] sm:w-24" />
+    </div>
   );
 }
 
-function Pill({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-full border border-[var(--border)] bg-[var(--background)] px-3 py-1 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">{children}</span>;
+function Section({
+  id,
+  eyebrow,
+  title,
+  icon,
+  children,
+}: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  icon?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} className="scroll-mt-12 pt-16 sm:pt-20">
+      <EditorialDivider />
+      <div className="mt-10 flex flex-col items-center text-center">
+        <span
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-white text-base text-[#374151]"
+          aria-hidden="true"
+        >
+          {icon ?? "✦"}
+        </span>
+        <p className="editorial-label mt-4">{eyebrow}</p>
+        <h2 className="editorial-serif mt-2 text-3xl leading-[1.15] sm:text-4xl">{title}</h2>
+        <p className="mt-4 text-[11px] tracking-[0.3em] text-[var(--paper-muted)]" aria-hidden="true">· · ·</p>
+      </div>
+      <div className="mt-10">{children}</div>
+    </section>
+  );
 }
 
 function ScoreRow({ label, value }: { label: string; value: number }) {
@@ -38,61 +108,58 @@ function ScoreRow({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="text-[var(--muted)]">{label}</span>
-        <span className="font-[family-name:var(--font-geist-mono)] text-[var(--foreground)]">{value}/10</span>
+        <span className="text-[var(--paper-muted)]">{label}</span>
+        <span className="font-[family-name:var(--font-editorial-sans)] text-[var(--paper-ink)]">{value}/10</span>
       </div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-[var(--border)]">
-        <div className="h-1.5 rounded-full bg-[var(--cherry)]" style={{ width: `${pct}%` }} />
+      <div className="mt-1.5 h-1 rounded-full bg-[var(--paper-rule)]">
+        <div className="h-1 rounded-full bg-[var(--paper-accent)]" style={{ width: `${pct}%` }} />
       </div>
-    </div>
-  );
-}
-
-function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-      <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
-      {sub && <p className="mt-1 text-xs text-[var(--muted)]">{sub}</p>}
     </div>
   );
 }
 
 function confidenceTone(c?: string) {
   const v = (c || "").toLowerCase();
-  if (v === "high") return "text-emerald-700 dark:text-emerald-400";
-  if (v === "low") return "text-amber-700 dark:text-amber-400";
-  return "text-[var(--muted)]";
+  if (v === "high") return "text-emerald-700";
+  if (v === "low") return "text-amber-700";
+  return "text-[var(--paper-muted)]";
+}
+
+function receiptQuote(author: string, timestamp: string, message: string): ChatQuote {
+  return {
+    author,
+    timestamp,
+    content: message.trim().replace(/^[“"']+|[”"']+$/g, ""),
+  };
 }
 
 function renderSpecialSection(section: SpecialSection) {
   const items = section.items || [];
   return (
-    <div>
-      {section.summary && <p className="mb-5 text-sm leading-7 text-[var(--muted)]">{section.summary}</p>}
+    <div className="space-y-10">
+      {section.summary && <EditorialText text={section.summary} />}
       {items.length === 0 ? (
-        <p className="text-sm text-[var(--muted)]">Not enough evidence to call this one confidently.</p>
+        <p className="editorial-prose text-center text-[var(--paper-muted)]">
+          Not enough evidence to call this one confidently.
+        </p>
       ) : (
-        <div className="space-y-4">
-          {items.map((item, i) => (
-            <div key={i} className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  {item.heading && <p className="text-sm font-semibold text-[var(--foreground)]">{item.heading}</p>}
-                  {item.who && <p className="mt-1 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--cherry)]">{item.who}</p>}
-                </div>
-                {item.confidence && <span className={`font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.1em] ${confidenceTone(item.confidence)}`}>{item.confidence}</span>}
-              </div>
-              {item.body && <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{item.body}</p>}
-              {item.evidence && (
-                <div className="mt-3 border-l-2 border-[var(--cherry)]/40 pl-3">
-                  <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">Evidence</p>
-                  <p className="mt-1 text-sm leading-6 text-[var(--foreground)]">{item.evidence}</p>
-                </div>
+        items.map((item, i) => (
+          <article key={i} className="avoid-break border-t border-[var(--paper-rule)] pt-6">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {item.heading && (
+                <h3 className="editorial-serif text-xl sm:text-2xl">{item.heading}</h3>
+              )}
+              {item.who && <p className="editorial-label">{item.who}</p>}
+              {item.confidence && (
+                <span className={`editorial-label ml-auto ${confidenceTone(item.confidence)}`}>
+                  {item.confidence} confidence
+                </span>
               )}
             </div>
-          ))}
-        </div>
+            {item.body && <EditorialText text={item.body} className="mt-3" />}
+            {item.evidence && <EditorialText text={item.evidence} className="mt-3" />}
+          </article>
+        ))
       )}
     </div>
   );
@@ -142,12 +209,14 @@ export default function ReportPageClient() {
 
   if (!data) {
     return (
-      <main className="min-h-screen bg-[var(--background)] px-6 py-20 text-[var(--foreground)]">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.2em] text-[var(--cherry)]">No report data</p>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tight">Start from the beginning.</h1>
-          <p className="mt-4 text-[var(--muted)]">Upload a chat first so we have something to investigate.</p>
-          <Link href="/analyze/type" className="mt-8 inline-flex h-11 items-center justify-center rounded-full bg-[var(--cherry)] px-6 text-sm font-medium text-white">Let&apos;s Analyse</Link>
+      <main className="editorial-report flex min-h-screen items-center justify-center px-6 py-20 text-center">
+        <div className="mx-auto max-w-xl">
+          <p className="editorial-label">No report data</p>
+          <h1 className="editorial-serif mt-4 text-4xl sm:text-5xl">Start from the beginning.</h1>
+          <p className="mt-4 text-[15px] leading-[1.65] text-[var(--paper-muted)]">
+            Upload a chat first so we have something to investigate.
+          </p>
+          <Link href="/analyze/type" className="mt-8 inline-flex h-11 items-center justify-center rounded-full bg-[var(--paper-accent)] px-6 text-sm font-medium text-white">Let&apos;s Analyse</Link>
         </div>
       </main>
     );
@@ -155,13 +224,15 @@ export default function ReportPageClient() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[var(--background)] px-6 py-20 text-[var(--foreground)]">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.2em] text-[var(--cherry)]">Building your report</p>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tight">Reading the receipts...</h1>
-          <p className="mt-4 text-[var(--muted)]">The analyst is reading the actual messages. This can take a moment.</p>
-          <div className="mx-auto mt-8 h-1.5 w-48 overflow-hidden rounded-full bg-[var(--border)]">
-            <div className="h-full w-1/2 animate-pulse rounded-full bg-[var(--cherry)]" />
+      <main className="editorial-report flex min-h-screen items-center justify-center px-6 py-20 text-center">
+        <div className="mx-auto max-w-xl">
+          <p className="editorial-label">Building your report</p>
+          <h1 className="editorial-serif mt-4 text-4xl sm:text-5xl">Reading the receipts...</h1>
+          <p className="mt-4 text-[15px] leading-[1.65] text-[var(--paper-muted)]">
+            The analyst is reading the actual messages. This can take a moment.
+          </p>
+          <div className="mx-auto mt-8 h-1 w-48 overflow-hidden rounded-full bg-[var(--paper-rule)]">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-[var(--paper-accent)]" />
           </div>
         </div>
       </main>
@@ -170,14 +241,14 @@ export default function ReportPageClient() {
 
   if (error || !report) {
     return (
-      <main className="min-h-screen bg-[var(--background)] px-6 py-20 text-[var(--foreground)]">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.2em] text-[var(--cherry)]">Report error</p>
-          <h1 className="mt-4 text-3xl font-semibold tracking-tight">The investigation hit a snag.</h1>
-          <p className="mt-4 text-sm text-[var(--muted)]">{error || "Something went wrong."}</p>
-          <div className="mt-8 flex items-center justify-center gap-3">
-            <button onClick={() => data && generate(data)} className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--cherry)] px-6 text-sm font-medium text-white">Try again</button>
-            <Link href="/analyze/upload" className="inline-flex h-11 items-center justify-center rounded-full border border-[var(--border)] px-6 text-sm font-medium">Back</Link>
+      <main className="editorial-report flex min-h-screen items-center justify-center px-6 py-20 text-center">
+        <div className="mx-auto max-w-xl">
+          <p className="editorial-label">Report error</p>
+          <h1 className="editorial-serif mt-4 text-4xl">The investigation hit a snag.</h1>
+          <p className="mt-4 text-sm text-[var(--paper-muted)]">{error || "Something went wrong."}</p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <button onClick={() => data && generate(data)} className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--paper-accent)] px-6 text-sm font-medium text-white">Try again</button>
+            <Link href="/analyze/upload" className="inline-flex h-11 items-center justify-center rounded-full border border-[var(--paper-rule)] px-6 text-sm font-medium">Back</Link>
           </div>
         </div>
       </main>
@@ -192,108 +263,115 @@ export default function ReportPageClient() {
   const otherName = r.meta.participants.find((p) => p !== r.meta.me) || "the other person";
   const isGroup = r.meta.participants.length > 2;
 
-  // Build nav from config, but only include sections that have content / are core.
-  const navItems: { id: string; label: string }[] = [];
-  for (const sec of config.sections) {
-    if (sec.id === "judge" && !hasJudge) continue;
-    if (sec.id === "timeline" && timeline.length === 0) continue;
-    // special sections: include if present in report or always include (renderer handles empty)
-    navItems.push({ id: sec.id, label: sec.nav });
-  }
-  // Add timeline nav if report has timeline but config didn't list it
-  if (timeline.length > 0 && !navItems.find((n) => n.id === "timeline")) {
-    const awardsIdx = navItems.findIndex((n) => n.id === "awards");
-    const insertAt = awardsIdx >= 0 ? awardsIdx : navItems.length;
-    navItems.splice(insertAt, 0, { id: "timeline", label: "Timeline" });
-  }
-
   const renderCoreSection = (sec: SectionDef) => {
+    const icon = SECTION_ICONS[sec.id];
     switch (sec.id) {
       case "judge":
         if (!hasJudge) return null;
         return (
-          <Section key={sec.id} id="judge" eyebrow={sec.eyebrow} title={sec.title}>
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-6">
-              <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--cherry)]">The Judge</p>
-              <p className="mt-3 text-base leading-8 text-[var(--muted)]">{r.judge.intro}</p>
-            </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-                <p className="text-sm font-semibold">Case summary</p>
-                <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.judge.case_summary}</p>
+          <Section key={sec.id} id="judge" eyebrow={sec.eyebrow} title={sec.title} icon={icon}>
+            <EditorialText text={r.judge.intro} />
+            <EditorialText text={r.judge.case_summary} className="mt-6" />
+            <div className="stat-grid mt-8 grid gap-8 sm:grid-cols-2">
+              <div className="avoid-break border-t border-[var(--paper-rule)] pt-4">
+                <p className="editorial-label">Most significant evidence</p>
+                <EditorialText text={r.judge.most_significant_evidence} className="mt-2" />
               </div>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-                <p className="text-sm font-semibold">Most significant evidence</p>
-                <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.judge.most_significant_evidence}</p>
+              <div className="avoid-break border-t border-[var(--paper-rule)] pt-4">
+                <p className="editorial-label">Arguments</p>
+                <p className="mt-3 text-sm font-medium text-emerald-700">For {r.meta.me}</p>
+                <EditorialText text={r.judge.argument_for_a} className="mt-1" />
+                <p className="mt-4 text-sm font-medium text-[var(--paper-accent)]">Against {r.meta.me}</p>
+                <EditorialText text={r.judge.argument_against_a} className="mt-1" />
               </div>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-                <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">For {r.meta.me}</p>
-                <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.judge.argument_for_a}</p>
-                <p className="mt-4 text-sm font-semibold text-[var(--cherry)]">Against {r.meta.me}</p>
-                <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.judge.argument_against_a}</p>
-              </div>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-                <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">For {isGroup ? "the rest of the group" : otherName}</p>
-                <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.judge.argument_for_b}</p>
-                <p className="mt-4 text-sm font-semibold text-[var(--cherry)]">Against {isGroup ? "the rest of the group" : otherName}</p>
-                <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.judge.argument_against_b}</p>
+              <div className="avoid-break border-t border-[var(--paper-rule)] pt-4">
+                <p className="editorial-label">For {isGroup ? "the rest of the group" : otherName}</p>
+                <EditorialText text={r.judge.argument_for_b} className="mt-1" />
+                <p className="mt-4 text-sm font-medium text-[var(--paper-accent)]">Against {isGroup ? "the rest of the group" : otherName}</p>
+                <EditorialText text={r.judge.argument_against_b} className="mt-1" />
               </div>
             </div>
-            <div className="mt-4 rounded-xl border border-[var(--cherry)]/30 bg-[var(--cherry-soft)] p-5">
-              <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--cherry)]">Final ruling</p>
-              <p className="mt-2 text-sm leading-7 text-[var(--foreground)]">{r.judge.final_ruling}</p>
-              {r.judge.contradictory_evidence && <p className="mt-3 text-sm leading-7 text-[var(--muted)]"><span className="font-medium text-[var(--foreground)]">Contradictory evidence: </span>{r.judge.contradictory_evidence}</p>}
+            <div className="avoid-break mt-10 border-l-2 border-[var(--paper-accent)] pl-5">
+              <p className="editorial-label">Final ruling</p>
+              <EditorialText text={r.judge.final_ruling} lead className="mt-2" />
+              {r.judge.contradictory_evidence && (
+                <EditorialText text={`Contradictory evidence: ${r.judge.contradictory_evidence}`} className="mt-4" />
+              )}
             </div>
           </Section>
         );
 
       case "summary":
         return (
-          <Section key={sec.id} id="summary" eyebrow={sec.eyebrow} title={sec.title}>
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
-              <div>
-                <p className="text-base leading-8 text-[var(--muted)]">{r.executive_summary}</p>
-                <div className="mt-6 space-y-3">
-                  {r.major_findings.map((f, i) => (
-                    <div key={i} className="flex gap-3 border-l-2 border-[var(--border)] pl-4">
-                      <p className="text-sm leading-7 text-[var(--foreground)]">{f.finding}</p>
-                      <span className="ml-auto shrink-0 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--muted)]">{f.confidence}</span>
-                    </div>
-                  ))}
-                </div>
+          <Section key={sec.id} id="summary" eyebrow={sec.eyebrow} title={sec.title} icon={icon}>
+            <EditorialText text={r.executive_summary} />
+            <div className="mt-8 text-center">
+              <p className="editorial-label">Vibe score</p>
+              <p className="editorial-serif mt-2 text-6xl text-[var(--paper-accent)]">
+                {r.vibe_score}<span className="text-2xl text-[var(--paper-muted)]">/100</span>
+              </p>
+              <p className="mx-auto mt-3 max-w-md text-xs leading-5 text-[var(--paper-muted)]">{r.vibe_score_explanation}</p>
+            </div>
+            {r.major_findings.length > 0 && (
+              <div className="mt-10 space-y-5">
+                {r.major_findings.map((f, i) => (
+                  <div key={i} className="avoid-break border-t border-[var(--paper-rule)] pt-4">
+                    <p className="editorial-label">Finding {i + 1} · {f.confidence} confidence</p>
+                    <EditorialText text={f.finding} className="mt-2" />
+                  </div>
+                ))}
               </div>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-                <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">Vibe score</p>
-                <p className="mt-2 text-5xl font-semibold tracking-tight text-[var(--cherry)]">{r.vibe_score}<span className="text-2xl text-[var(--muted)]">/100</span></p>
-                <p className="mt-3 text-xs leading-5 text-[var(--muted)]">{r.vibe_score_explanation}</p>
-                <div className="mt-5 space-y-3 text-sm">
-                  <div><p className="text-[10px] uppercase tracking-[0.12em] text-[var(--muted)] font-[family-name:var(--font-geist-mono)]">Green flag</p><p className="mt-1 text-[var(--foreground)]">{r.biggest_green_flag}</p></div>
-                  <div><p className="text-[10px] uppercase tracking-[0.12em] text-[var(--muted)] font-[family-name:var(--font-geist-mono)]">Red flag</p><p className="mt-1 text-[var(--foreground)]">{r.biggest_red_flag}</p></div>
-                </div>
+            )}
+            <div className="stat-grid mt-10 grid gap-6 border-t border-[var(--paper-rule)] pt-6 sm:grid-cols-2">
+              <div className="avoid-break">
+                <p className="editorial-label">Biggest green flag</p>
+                <EditorialText text={r.biggest_green_flag} className="mt-2" />
+              </div>
+              <div className="avoid-break">
+                <p className="editorial-label">Biggest red flag</p>
+                <EditorialText text={r.biggest_red_flag} className="mt-2" />
               </div>
             </div>
+            {r.most_surprising_discovery && (
+              <div className="avoid-break mt-8 border-t border-[var(--paper-rule)] pt-6">
+                <p className="editorial-label">Most surprising discovery</p>
+                <EditorialText text={r.most_surprising_discovery} className="mt-2" />
+              </div>
+            )}
 
-            {/* Stats snapshot (computed from real parsed data) */}
+            {/* Stats snapshot (computed from the real, user-filtered chat data) */}
             {data?.stats && (
-              <div className="mt-8">
-                <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">Stats snapshot (from the actual chat)</p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <StatCard label="Total messages" value={data.stats.totalMessages} />
-                  <StatCard label="Participants" value={data.stats.participants.length} />
-                  <StatCard label="Most active day" value={data.stats.mostActiveDay?.count ?? "—"} sub={data.stats.mostActiveDay?.date} />
-                  <StatCard label="Longest silence" value={data.stats.longestSilenceLabel} />
+              <div className="mt-12">
+                <p className="editorial-label text-center">Stats snapshot · from the actual chat</p>
+                <div className="stat-grid mt-6 grid grid-cols-2 gap-6 border-t border-[var(--paper-rule)] pt-6 sm:grid-cols-4">
+                  <div className="stat-block">
+                    <p className="editorial-label">Total messages</p>
+                    <p className="editorial-serif mt-1 text-3xl">{data.stats.totalMessages.toLocaleString()}</p>
+                  </div>
+                  <div className="stat-block">
+                    <p className="editorial-label">Participants</p>
+                    <p className="editorial-serif mt-1 text-3xl">{data.stats.participants.length}</p>
+                  </div>
+                  <div className="stat-block">
+                    <p className="editorial-label">Most active day</p>
+                    <p className="editorial-serif mt-1 text-3xl">{data.stats.mostActiveDay?.count ?? "—"}</p>
+                    <p className="mt-1 text-xs text-[var(--paper-muted)]">{data.stats.mostActiveDay?.date}</p>
+                  </div>
+                  <div className="stat-block">
+                    <p className="editorial-label">Longest silence</p>
+                    <p className="editorial-serif mt-1 text-3xl">{data.stats.longestSilenceLabel}</p>
+                  </div>
                 </div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="mt-8 space-y-5 border-t border-[var(--paper-rule)] pt-6">
                   {data.stats.participants.map((p) => (
-                    <div key={p.name} className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-semibold">{p.name} {p.name === r.meta.me && <span className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--cherry)]">(you)</span>}</p>
-                        <span className="font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">{Math.round(p.messageShare)}%</span>
-                      </div>
-                      <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
-                        <div><p className="text-[var(--muted)]">Messages</p><p className="mt-1 font-semibold text-[var(--foreground)]">{p.messageCount}</p></div>
-                        <div><p className="text-[var(--muted)]">Starts</p><p className="mt-1 font-semibold text-[var(--foreground)]">{p.initiationCount}</p></div>
-                        <div><p className="text-[var(--muted)]">Avg reply</p><p className="mt-1 font-semibold text-[var(--foreground)]">{p.avgResponseLabel}</p></div>
+                    <div key={p.name} className="stat-block flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+                      <p className="text-sm font-medium">
+                        {p.name} {p.name === r.meta.me && <span className="editorial-label ml-1">(you)</span>}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-[var(--paper-muted)]">
+                        <span>{p.messageCount.toLocaleString()} messages · {Math.round(p.messageShare)}%</span>
+                        <span>{p.initiationCount} starts</span>
+                        <span>avg reply {p.avgResponseLabel}</span>
                       </div>
                     </div>
                   ))}
@@ -305,28 +383,55 @@ export default function ReportPageClient() {
 
       case "characters":
         return (
-          <Section key={sec.id} id="characters" eyebrow={sec.eyebrow} title={sec.title}>
-            <div className="space-y-6">
-              {r.participant_profiles.map((p) => (
-                <article key={p.participant_id || p.name} className="rounded-2xl border border-[var(--border)] bg-[var(--background)] p-6">
-                  <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">{p.name}</p>
-                  <h3 className="mt-3 text-3xl font-semibold leading-tight tracking-tight">{p.character_title}</h3>
-                  <p className="mt-2 text-sm italic text-[var(--cherry)]">{p.character_tagline}</p>
-                  <p className="mt-5 whitespace-pre-line text-sm leading-7 text-[var(--muted)]">{p.personality_portrait}</p>
-                  <div className="mt-6 grid gap-6 md:grid-cols-2">
-                    <div>
-                      <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">Strengths</p>
-                      <ul className="mt-2 space-y-1.5 text-sm text-[var(--muted)]">{p.strengths.map((x, i) => <li key={i}>• {x}</li>)}</ul>
-                      <p className="mt-4 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--cherry)]">Weaknesses / blind spots</p>
-                      <ul className="mt-2 space-y-1.5 text-sm text-[var(--muted)]">{p.weaknesses.map((x, i) => <li key={i}>• {x}</li>)}</ul>
+          <Section key={sec.id} id="characters" eyebrow={sec.eyebrow} title={sec.title} icon={icon}>
+            <div className="space-y-16">
+              {r.participant_profiles.map((p, idx) => (
+                <article key={p.participant_id || p.name} className={idx > 0 ? "border-t border-[var(--paper-rule)] pt-14" : ""}>
+                  <p className="editorial-label text-center">
+                    {p.name}{p.name === r.meta.me ? " · (YOU)" : ""}
+                  </p>
+                  <h3 className="editorial-serif mt-3 text-center text-3xl leading-tight sm:text-4xl">{p.character_title}</h3>
+                  {p.character_tagline && (
+                    <p className="editorial-serif mt-2 text-center text-base italic text-[var(--paper-muted)]">{p.character_tagline}</p>
+                  )}
+                  <EditorialText text={p.personality_portrait} className="mt-8" />
+
+                  <div className="stat-grid mt-8 grid gap-8 sm:grid-cols-2">
+                    <div className="avoid-break space-y-5">
+                      {p.strengths.length > 0 && (
+                        <div>
+                          <p className="editorial-label">Strengths</p>
+                          <ul className="editorial-prose mt-2 space-y-1">
+                            {p.strengths.map((x, i) => <li key={i}>• {x}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {p.weaknesses.length > 0 && (
+                        <div>
+                          <p className="editorial-label">Blind spots</p>
+                          <ul className="editorial-prose mt-2 space-y-1">
+                            {p.weaknesses.map((x, i) => <li key={i}>• {x}</li>)}
+                          </ul>
+                        </div>
+                      )}
                       {p.self_awareness_insights?.length > 0 && (
-                        <>
-                          <p className="mt-4 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">Mirror moment</p>
-                          <ul className="mt-2 space-y-1.5 text-sm text-[var(--muted)]">{p.self_awareness_insights.map((x, i) => <li key={i}>• {x}</li>)}</ul>
-                        </>
+                        <div>
+                          <p className="editorial-label">Mirror moment</p>
+                          <ul className="editorial-prose mt-2 space-y-1">
+                            {p.self_awareness_insights.map((x, i) => <li key={i}>• {x}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {p.contradictions.length > 0 && (
+                        <div>
+                          <p className="editorial-label">Contradictions</p>
+                          <ul className="editorial-prose mt-2 space-y-1">
+                            {p.contradictions.map((x, i) => <li key={i}>• {x}</li>)}
+                          </ul>
+                        </div>
                       )}
                     </div>
-                    <div className="space-y-2.5">
+                    <div className="avoid-break space-y-3 border-t border-[var(--paper-rule)] pt-5 sm:border-t-0 sm:pt-0">
                       <ScoreRow label="Communication" value={p.character_scorecard.communication} />
                       <ScoreRow label="Expressiveness" value={p.character_scorecard.expressiveness} />
                       <ScoreRow label="Emotional attentiveness" value={p.character_scorecard.emotional_attentiveness} />
@@ -335,24 +440,32 @@ export default function ReportPageClient() {
                       <ScoreRow label="Conflict handling" value={p.character_scorecard.conflict_handling} />
                       <ScoreRow label="Initiative" value={p.character_scorecard.initiative} />
                       <ScoreRow label="Accountability" value={p.character_scorecard.accountability} />
-                      {p.character_scorecard.notes && <p className="pt-1 text-xs text-[var(--muted)]">{p.character_scorecard.notes}</p>}
+                      {p.character_scorecard.notes && <p className="pt-2 text-xs text-[var(--paper-muted)]">{p.character_scorecard.notes}</p>}
                     </div>
                   </div>
-                  {p.contradictions.length > 0 && (
-                    <div className="mt-5">
-                      <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">Contradictions</p>
-                      <ul className="mt-2 space-y-1.5 text-sm text-[var(--muted)]">{p.contradictions.map((x, i) => <li key={i}>• {x}</li>)}</ul>
+
+                  <div className="stat-grid mt-8 grid gap-x-8 gap-y-6 border-t border-[var(--paper-rule)] pt-6 sm:grid-cols-2">
+                    <div className="stat-block">
+                      <p className="editorial-label">Defining trait</p>
+                      <EditorialText text={p.defining_trait} className="mt-1" />
                     </div>
-                  )}
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg border border-[var(--border)] p-4"><p className="text-[10px] uppercase tracking-[0.12em] text-[var(--muted)] font-[family-name:var(--font-geist-mono)]">Defining trait</p><p className="mt-1 text-sm">{p.defining_trait}</p></div>
-                    <div className="rounded-lg border border-[var(--border)] p-4"><p className="text-[10px] uppercase tracking-[0.12em] text-[var(--muted)] font-[family-name:var(--font-geist-mono)]">Biggest misconception</p><p className="mt-1 text-sm">{p.biggest_misconception}</p></div>
-                    <div className="rounded-lg border border-[var(--border)] p-4"><p className="text-[10px] uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-400 font-[family-name:var(--font-geist-mono)]">Green flag</p><p className="mt-1 text-sm">{p.biggest_green_flag}</p></div>
-                    <div className="rounded-lg border border-[var(--border)] p-4"><p className="text-[10px] uppercase tracking-[0.12em] text-[var(--cherry)] font-[family-name:var(--font-geist-mono)]">Red flag</p><p className="mt-1 text-sm">{p.biggest_red_flag}</p></div>
+                    <div className="stat-block">
+                      <p className="editorial-label">Biggest misconception</p>
+                      <EditorialText text={p.biggest_misconception} className="mt-1" />
+                    </div>
+                    <div className="stat-block">
+                      <p className="editorial-label">Green flag</p>
+                      <EditorialText text={p.biggest_green_flag} className="mt-1" />
+                    </div>
+                    <div className="stat-block">
+                      <p className="editorial-label">Red flag</p>
+                      <EditorialText text={p.biggest_red_flag} className="mt-1" />
+                    </div>
                   </div>
-                  <div className="mt-5 border-l-2 border-[var(--cherry)] pl-4">
-                    <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--cherry)]">Final character verdict</p>
-                    <p className="mt-2 text-sm leading-7 text-[var(--foreground)]">{p.final_character_verdict}</p>
+
+                  <div className="avoid-break mt-8 border-l-2 border-[var(--paper-accent)] pl-5">
+                    <p className="editorial-label">Final character verdict</p>
+                    <EditorialText text={p.final_character_verdict} className="mt-2" />
                   </div>
                 </article>
               ))}
@@ -362,29 +475,17 @@ export default function ReportPageClient() {
 
       case "receipts":
         return (
-          <Section key={sec.id} id="receipts" eyebrow={sec.eyebrow} title={sec.title}>
-            <div className="space-y-5">
+          <Section key={sec.id} id="receipts" eyebrow={sec.eyebrow} title={sec.title} icon={icon}>
+            <div className="space-y-10">
               {r.receipts.map((rec) => (
-                <div key={rec.receipt_number} className="grid gap-4 rounded-xl border border-[var(--border)] bg-[var(--background)] p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--cherry)]">Receipt #{rec.receipt_number}</span>
-                      <span className="rounded-full bg-[var(--card)] px-2 py-0.5 font-[family-name:var(--font-geist-mono)] text-[9px] uppercase tracking-[0.1em] text-[var(--muted)]">{rec.category}</span>
-                    </div>
-                    <div className={`mt-3 rounded-lg p-3 ${r.meta.source === "whatsapp" ? "bg-[#efeae2] dark:bg-[#1a1817]" : "bg-[var(--card)]"}`}>
-                      <p className="text-[11px] font-semibold text-[var(--cherry)]">{rec.participant}</p>
-                      <p className="mt-1 text-sm leading-6 text-[var(--foreground)]">“{rec.message}”</p>
-                      <p className="mt-2 font-[family-name:var(--font-geist-mono)] text-[9px] text-[var(--muted)]">{rec.timestamp}</p>
-                    </div>
-                    {rec.context && <p className="mt-2 text-xs leading-5 text-[var(--muted)]"><span className="font-medium">Context:</span> {rec.context}</p>}
-                  </div>
-                  <div>
-                    <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">Observation</p>
-                    <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{rec.observation}</p>
-                    <p className="mt-3 text-sm leading-7 text-[var(--foreground)]"><span className="text-[var(--muted)]">Why it matters: </span>{rec.why_it_matters}</p>
-                    <p className="mt-3 font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.1em] text-[var(--muted)]">Confidence: {rec.confidence}</p>
-                  </div>
-                </div>
+                <article key={rec.receipt_number} className="avoid-break border-t border-[var(--paper-rule)] pt-6">
+                  <p className="editorial-label">Receipt #{rec.receipt_number} · {rec.category}</p>
+                  <BubbleGroupSingle quote={receiptQuote(rec.participant, rec.timestamp, rec.message)} />
+                  {rec.context && <EditorialText text={`Context: ${rec.context}`} className="mt-3" />}
+                  <EditorialText text={rec.observation} className="mt-4" />
+                  <EditorialText text={`Why it matters: ${rec.why_it_matters}`} className="mt-3" />
+                  <p className={`editorial-label mt-3 ${confidenceTone(rec.confidence)}`}>{rec.confidence} confidence</p>
+                </article>
               ))}
             </div>
           </Section>
@@ -392,16 +493,16 @@ export default function ReportPageClient() {
 
       case "awards":
         return (
-          <Section key={sec.id} id="awards" eyebrow={config.awardsEyebrow} title={config.awardsTitle}>
-            <div className="grid gap-4 sm:grid-cols-2">
+          <Section key={sec.id} id="awards" eyebrow={config.awardsEyebrow} title={config.awardsTitle} icon={icon}>
+            <div className="space-y-8">
               {r.superlative_awards.map((a, i) => (
-                <div key={i} className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-                  <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">{config.awardsLabel} #{i + 1}{a.interpretive ? " · interpretive" : ""}</p>
-                  <p className="mt-2 text-lg font-semibold tracking-tight">{a.award}</p>
-                  <p className="mt-1 text-sm text-[var(--cherry)]">→ {a.winner}</p>
-                  <p className="mt-3 text-sm leading-7 text-[var(--muted)]">{a.reason}</p>
-                  {a.evidence && <p className="mt-2 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">Evidence: {a.evidence}</p>}
-                </div>
+                <article key={i} className="avoid-break border-t border-[var(--paper-rule)] pt-5">
+                  <p className="editorial-label">{config.awardsLabel} #{i + 1}{a.interpretive ? " · interpretive" : ""}</p>
+                  <h3 className="editorial-serif mt-2 text-2xl sm:text-3xl">{a.award}</h3>
+                  <p className="mt-1 text-sm font-medium text-[var(--paper-accent)]">→ {a.winner}</p>
+                  <EditorialText text={a.reason} className="mt-3" />
+                  {a.evidence && <EditorialText text={a.evidence} className="mt-3" />}
+                </article>
               ))}
             </div>
           </Section>
@@ -409,51 +510,52 @@ export default function ReportPageClient() {
 
       case "verdict":
         return (
-          <Section key={sec.id} id="verdict" eyebrow={sec.eyebrow} title={sec.title}>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-                <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">{r.final_verdict.participant_a_takeaway.name}’s takeaway</p>
-                <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.final_verdict.participant_a_takeaway.takeaway}</p>
+          <Section key={sec.id} id="verdict" eyebrow={sec.eyebrow} title={sec.title} icon={icon}>
+            <div className="stat-grid grid gap-8 border-t border-[var(--paper-rule)] pt-6 sm:grid-cols-2">
+              <div className="avoid-break">
+                <p className="editorial-label">{r.final_verdict.participant_a_takeaway.name}’s takeaway</p>
+                <EditorialText text={r.final_verdict.participant_a_takeaway.takeaway} className="mt-2" />
               </div>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-                <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">{r.final_verdict.participant_b_takeaway.name}’s takeaway</p>
-                <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.final_verdict.participant_b_takeaway.takeaway}</p>
+              <div className="avoid-break">
+                <p className="editorial-label">{r.final_verdict.participant_b_takeaway.name}’s takeaway</p>
+                <EditorialText text={r.final_verdict.participant_b_takeaway.takeaway} className="mt-2" />
               </div>
             </div>
-            <div className="mt-5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-5">
-              <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">Overall assessment</p>
-              <p className="mt-2 text-sm leading-7 text-[var(--muted)]">{r.final_verdict.relationship_assessment}</p>
-              <p className="mt-4 text-sm font-medium text-[var(--foreground)]"><span className="text-[var(--cherry)]">Biggest takeaway: </span>{r.final_verdict.biggest_takeaway}</p>
+            <div className="avoid-break mt-10 border-t border-[var(--paper-rule)] pt-6">
+              <p className="editorial-label">Overall assessment</p>
+              <EditorialText text={r.final_verdict.relationship_assessment} className="mt-2" />
+              <EditorialText text={`Biggest takeaway: ${r.final_verdict.biggest_takeaway}`} lead className="mt-6" />
             </div>
             {r.judge.closing_statement && (
-              <div className="mt-6 rounded-xl border border-[var(--cherry)]/30 bg-[var(--cherry-soft)] p-6">
-                <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--cherry)]">The Judge&apos;s closing statement</p>
-                <p className="mt-3 text-base leading-8 text-[var(--foreground)]">{r.judge.closing_statement}</p>
-              </div>
+              <blockquote className="avoid-break editorial-serif mt-10 border-l-2 border-[var(--paper-accent)] pl-5 text-xl italic leading-[1.5] sm:text-2xl">
+                {r.judge.closing_statement}
+              </blockquote>
             )}
-            <p className="mt-6 text-xs leading-5 text-[var(--muted)]">This report is an interpretive, evidence-based reading generated from parsed chat statistics and sampled excerpts. It is not a clinical, legal, or scientific assessment.</p>
+            <p className="mt-12 text-center text-xs leading-5 text-[var(--paper-muted)]">
+              This report is an interpretive, evidence-based reading generated from parsed chat statistics and sampled excerpts. It is not a clinical, legal, or scientific assessment.
+            </p>
           </Section>
         );
 
       case "timeline": {
         if (timeline.length === 0) return null;
         return (
-          <Section key={sec.id} id="timeline" eyebrow={sec.eyebrow || "Timeline"} title={sec.title || "How everything evolved"}>
-            <div className="space-y-4">
+          <Section key={sec.id} id="timeline" eyebrow={sec.eyebrow || "Timeline"} title={sec.title || "How everything evolved"} icon={icon}>
+            <div className="space-y-6">
               {timeline.map((t, i) => (
-                <div key={i} className="flex gap-4">
+                <div key={i} className="avoid-break flex gap-5">
                   <div className="flex flex-col items-center">
-                    <span className={`mt-1 h-2.5 w-2.5 rounded-full ${t.turning_point ? "bg-[var(--cherry)]" : "bg-[var(--border)]"}`} />
-                    {i < timeline.length - 1 && <span className="mt-1 w-px flex-1 bg-[var(--border)]" />}
+                    <span className={`mt-1.5 h-2.5 w-2.5 rounded-full ${t.turning_point ? "bg-[var(--paper-accent)]" : "bg-[var(--paper-rule)]"}`} />
+                    {i < timeline.length - 1 && <span className="mt-1 w-px flex-1 bg-[var(--paper-rule)]" />}
                   </div>
-                  <div className="pb-5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold">{t.period}</p>
-                      {t.turning_point && <span className="rounded-full bg-[var(--cherry-soft)] px-2 py-0.5 font-[family-name:var(--font-geist-mono)] text-[9px] uppercase tracking-[0.1em] text-[var(--cherry)]">turning point</span>}
+                  <div className="pb-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h3 className="editorial-serif text-xl sm:text-2xl">{t.period}</h3>
+                      {t.turning_point && <span className="editorial-label text-[var(--paper-accent)]">turning point</span>}
                     </div>
-                    <p className="mt-0.5 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">{t.date_range}</p>
-                    <p className="mt-2 text-sm leading-7 text-[var(--muted)]"><span className="text-[var(--foreground)]">Atmosphere: </span>{t.atmosphere}</p>
-                    <p className="mt-1 text-sm leading-7 text-[var(--muted)]">{t.what_happened}</p>
+                    <p className="editorial-label mt-1">{t.date_range}</p>
+                    {t.atmosphere && <EditorialText text={`Atmosphere: ${t.atmosphere}`} className="mt-3" />}
+                    <EditorialText text={t.what_happened} className="mt-2" />
                   </div>
                 </div>
               ))}
@@ -464,13 +566,9 @@ export default function ReportPageClient() {
 
       default: {
         const special = sectionById.get(sec.id);
-        if (!special) {
-          // Render a gentle empty placeholder only if it's a key vibe section; otherwise skip.
-          // Better to skip empty unknown sections to avoid clutter.
-          return null;
-        }
+        if (!special) return null;
         return (
-          <Section key={sec.id} id={sec.id} eyebrow={sec.eyebrow} title={sec.title}>
+          <Section key={sec.id} id={sec.id} eyebrow={sec.eyebrow} title={special.title || sec.title} icon={icon}>
             {renderSpecialSection(special)}
           </Section>
         );
@@ -479,81 +577,85 @@ export default function ReportPageClient() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
-      <div className="mx-auto max-w-6xl px-6 py-8 sm:px-10">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-5">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--cherry)]" />
-            <span className="font-[family-name:var(--font-geist-mono)] text-sm font-medium tracking-tight">WhatCherryThinks</span>
-          </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => window.print()} className="rounded-full border border-[var(--border)] px-4 py-2 text-xs text-[var(--muted)] hover:border-[var(--cherry)] hover:text-[var(--foreground)]">Export PDF</button>
-            <button onClick={() => data && generate(data)} className="rounded-full border border-[var(--border)] px-4 py-2 text-xs text-[var(--muted)] hover:border-[var(--cherry)] hover:text-[var(--foreground)]">Re-analyse</button>
-            <Link href="/analyze/type" className="rounded-full bg-[var(--cherry)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--cherry-dark)]">New report</Link>
-          </div>
-        </div>
+    <main className="editorial-report min-h-screen">
+      <article className="mx-auto w-full max-w-[680px] px-6 pb-8 pt-12 sm:px-8 sm:pt-16">
+        {/* Title block */}
+        <header id="title" className="text-center">
+          <p className="editorial-label">{config.label} conversation investigation</p>
+          <h1 className="editorial-serif mt-5 text-4xl leading-[1.08] sm:text-6xl">
+            {r.report_title}
+          </h1>
+          <p className="editorial-serif mx-auto mt-5 max-w-xl text-lg italic leading-[1.5] text-[var(--paper-muted)]">
+            {r.report_subtitle}
+          </p>
+          <p className="editorial-label mt-8">
+            {r.meta.participants.join(" · ")} &nbsp;|&nbsp; {r.meta.relationship} &nbsp;|&nbsp; {r.meta.totalMessages.toLocaleString()} messages &nbsp;|&nbsp; {r.meta.dateRange}
+          </p>
+        </header>
 
-        <div className="grid gap-8 py-10 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <aside className="hidden lg:block">
-            <div className="sticky top-8 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4">
-              <p className="font-[family-name:var(--font-geist-mono)] text-[10px] uppercase tracking-[0.16em] text-[var(--muted)]">Contents</p>
-              <nav className="mt-3 space-y-1.5 text-sm">
-                <a href="#title" className="block rounded-md px-2 py-1.5 text-[var(--muted)] hover:bg-[var(--background)] hover:text-[var(--foreground)]">Title</a>
-                {navItems.map((item) => (
-                  <a key={item.id} href={`#${item.id}`} className="block rounded-md px-2 py-1.5 text-[var(--muted)] hover:bg-[var(--background)] hover:text-[var(--foreground)]">{item.label}</a>
-                ))}
-              </nav>
-            </div>
-          </aside>
+        {config.sections.map((sec) => renderCoreSection(sec))}
 
-          <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)]">
-            {/* Title */}
-            <section id="title" className="border-b border-[var(--border)] px-6 py-10 sm:px-10 sm:py-14">
-              <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.24em] text-[var(--cherry)]">
-                {config.label} conversation investigation
-              </p>
-              <h1 className="mt-5 max-w-4xl text-4xl font-semibold leading-[1.06] tracking-tight sm:text-6xl" style={{ fontFamily: "var(--font-geist-sans)" }}>
-                {r.report_title}
-              </h1>
-              <p className="mt-5 max-w-3xl text-lg leading-8 text-[var(--muted)]">{r.report_subtitle}</p>
-              <div className="mt-8 flex flex-wrap gap-2">
-                <Pill>{r.meta.participants.join(" & ")}</Pill>
-                <Pill>{r.meta.relationship}</Pill>
-                <Pill>{r.meta.source}</Pill>
-                <Pill>{r.meta.dateRange}</Pill>
-                <Pill>{r.meta.totalMessages} messages</Pill>
-              </div>
-            </section>
-
-            {config.sections.map((sec) => renderCoreSection(sec))}
-
-            {/* Render timeline if it exists but wasn't in config */}
-            {timeline.length > 0 && !config.sections.find((s) => s.id === "timeline") && (
-              <Section id="timeline" eyebrow="Timeline & evolution" title="How this conversation changed over time">
-                <div className="space-y-4">
-                  {timeline.map((t, i) => (
-                    <div key={i} className="flex gap-4">
-                      <div className="flex flex-col items-center">
-                        <span className={`mt-1 h-2.5 w-2.5 rounded-full ${t.turning_point ? "bg-[var(--cherry)]" : "bg-[var(--border)]"}`} />
-                        {i < timeline.length - 1 && <span className="mt-1 w-px flex-1 bg-[var(--border)]" />}
-                      </div>
-                      <div className="pb-5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-semibold">{t.period}</p>
-                          {t.turning_point && <span className="rounded-full bg-[var(--cherry-soft)] px-2 py-0.5 font-[family-name:var(--font-geist-mono)] text-[9px] uppercase tracking-[0.1em] text-[var(--cherry)]">turning point</span>}
-                        </div>
-                        <p className="mt-0.5 font-[family-name:var(--font-geist-mono)] text-[10px] text-[var(--muted)]">{t.date_range}</p>
-                        <p className="mt-2 text-sm leading-7 text-[var(--muted)]"><span className="text-[var(--foreground)]">Atmosphere: </span>{t.atmosphere}</p>
-                        <p className="mt-1 text-sm leading-7 text-[var(--muted)]">{t.what_happened}</p>
-                      </div>
+        {/* Render timeline if it exists but wasn't in config */}
+        {timeline.length > 0 && !config.sections.find((s) => s.id === "timeline") && (
+          <Section id="timeline" eyebrow="Timeline & evolution" title="How this conversation changed over time" icon={SECTION_ICONS.timeline}>
+            <div className="space-y-6">
+              {timeline.map((t, i) => (
+                <div key={i} className="avoid-break flex gap-5">
+                  <div className="flex flex-col items-center">
+                    <span className={`mt-1.5 h-2.5 w-2.5 rounded-full ${t.turning_point ? "bg-[var(--paper-accent)]" : "bg-[var(--paper-rule)]"}`} />
+                    {i < timeline.length - 1 && <span className="mt-1 w-px flex-1 bg-[var(--paper-rule)]" />}
+                  </div>
+                  <div className="pb-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h3 className="editorial-serif text-xl sm:text-2xl">{t.period}</h3>
+                      {t.turning_point && <span className="editorial-label text-[var(--paper-accent)]">turning point</span>}
                     </div>
-                  ))}
+                    <p className="editorial-label mt-1">{t.date_range}</p>
+                    {t.atmosphere && <EditorialText text={`Atmosphere: ${t.atmosphere}`} className="mt-3" />}
+                    <EditorialText text={t.what_happened} className="mt-2" />
+                  </div>
                 </div>
-              </Section>
-            )}
+              ))}
+            </div>
+          </Section>
+        )}
+
+        {/* Bottom actions: download PDF, re-analyse, new chat */}
+        <footer className="report-actions mt-16 border-t border-[var(--paper-rule)] pt-10 text-center">
+          <p className="editorial-serif text-lg italic text-[var(--paper-muted)]">End of report.</p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-white px-5 text-xs font-medium text-[var(--paper-ink)] transition-colors hover:border-[var(--paper-accent)] hover:text-[var(--paper-accent)]"
+            >
+              Download PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => data && generate(data)}
+              className="inline-flex h-10 items-center justify-center rounded-full border border-[var(--paper-rule)] bg-white px-5 text-xs font-medium text-[var(--paper-ink)] transition-colors hover:border-[var(--paper-accent)] hover:text-[var(--paper-accent)]"
+            >
+              Re-analyse
+            </button>
+            <Link
+              href="/analyze/type"
+              className="inline-flex h-10 items-center justify-center rounded-full bg-[var(--paper-accent)] px-5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+            >
+              New chat
+            </Link>
           </div>
-        </div>
-      </div>
+          <p className="editorial-label mt-8">WhatCherryThinks</p>
+        </footer>
+      </article>
     </main>
+  );
+}
+
+function BubbleGroupSingle({ quote }: { quote: ChatQuote }) {
+  return (
+    <div className="bubble-group my-4">
+      <WhatsAppBubble quote={quote} />
+    </div>
   );
 }

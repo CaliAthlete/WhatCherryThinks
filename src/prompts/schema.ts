@@ -60,8 +60,8 @@ export function buildSchemaInstruction(config: ConversationTypeConfig): string {
         {
           "heading": "short label",
           "who": "participant name, 'Both', 'Group', or 'Unknown' (optional)",
-          "body": "2-5 sentences of specific analysis",
-          "evidence": "exact quote or short excerpt reference from the chat (optional but preferred)",
+          "body": "2-5 sentences of specific analysis, weaving in 1–2 [[QUOTE|author|timestamp|exact message]] tokens",
+          "evidence": "optional [[QUOTE|author|timestamp|exact message]] token (rendered as a chat bubble, never a plain-text EVIDENCE block)",
           "confidence": "High|Medium|Low"
         }
       ]
@@ -98,6 +98,8 @@ SPECIAL SECTION IDS TO USE (generate these, in this order when relevant):
 ${sectionIds}
 
 RULES FOR THIS SCHEMA:
+- Write the report as a continuous editorial essay: weave 1–2 verbatim chat quotes into the narrative paragraphs of EACH section using [[QUOTE|exact author|timestamp as shown|exact message text]], so they appear as inline WhatsApp bubbles between paragraphs.
+- Never write plain-text "[timestamp] Author: '...'" citations or "EVIDENCE:" blocks; use the [[QUOTE|...]] token instead.
 - Include one participant_profile per participant.
 - Generate 3-6 major_findings.
 - Generate the special_sections listed above (use the exact ids). Each special section should have 2-5 items. Skip a section only if there is truly no evidence; if skipped, still include it with summary saying evidence was limited and an empty items array.

@@ -24,6 +24,15 @@ EVIDENCE:
 - If evidence is insufficient, explicitly say so.
 - Include message references or timestamps when available.
 
+INLINE CHAT QUOTES (REQUIRED):
+- Weave 1–2 verbatim chat quotes directly into the narrative paragraphs of EVERY section, so the essay flows as one continuous editorial piece.
+- Encode each inline quote with this exact token (no markdown fences, no extra quote marks around the message):
+  [[QUOTE|exact sender name|timestamp as shown in excerpt|exact message text]]
+- Example inside a paragraph: "She kept the door open without ever walking through it. [[QUOTE|Soumaey|06/08/2026 04:53|i mean... we can just talk if you want]] That single line says more than the whole week before it."
+- The app renders these tokens as WhatsApp-style chat bubbles directly between paragraphs. Consecutive tokens are stacked as a chat exchange.
+- Never write plain-text "EVIDENCE: [06/08/2026 04:53] Soumaey: '...'" blocks. Use the token instead, both in narrative paragraphs and in evidence fields.
+- Every quoted message must be copied verbatim from the provided excerpts, with the correct author and timestamp.
+
 WRITING STYLE:
 - Write like an entertaining human analyst, not a corporate chatbot.
 - Use humour, sarcasm and witty observations where appropriate for the selected vibe.

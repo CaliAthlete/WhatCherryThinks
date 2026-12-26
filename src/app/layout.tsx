@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { Inter, Newsreader } from "next/font/google";
 import "./globals.css";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -12,6 +13,22 @@ const geistMono = localFont({
   src: "./fonts/GeistMonoVF.woff",
   variable: "--font-geist-mono",
   weight: "100 900",
+});
+
+const editorialSerif = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-editorial-serif",
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  display: "swap",
+  adjustFontFallback: false,
+});
+
+const editorialSans = Inter({
+  subsets: ["latin"],
+  variable: "--font-editorial-sans",
+  weight: ["400", "500", "600"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -35,7 +52,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${editorialSerif.variable} ${editorialSans.variable} antialiased`}
       >
         <ThemeToggle />
         {children}

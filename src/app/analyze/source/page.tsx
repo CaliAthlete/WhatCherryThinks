@@ -8,8 +8,8 @@ const OPTIONS: { value: ChatSource; label: string; desc: string; badge: string }
   {
     value: "whatsapp",
     label: "WhatsApp",
-    desc: "Upload the .txt export from WhatsApp (iOS or Android).",
-    badge: ".txt",
+    desc: "Upload the .txt or .zip export from WhatsApp (iOS or Android).",
+    badge: ".txt / .zip",
   },
   {
     value: "instagram",
@@ -35,25 +35,25 @@ export default function AnalyzeSourcePage() {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-6 py-16 text-[var(--foreground)] sm:px-10">
+    <main className="min-h-screen bg-[var(--background)] px-6 py-16 text-center text-[var(--foreground)] sm:px-10">
       <div className="mx-auto w-full max-w-3xl">
         <p className="font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.22em] text-[var(--cherry)]">
           Step 2 of 3
         </p>
-        <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
+        <h1 className="editorial-serif mt-4 text-4xl sm:text-5xl">
           Where&apos;s the chat from?
         </h1>
-        <p className="mt-4 max-w-xl text-base leading-7 text-[var(--muted)]">
+        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-[var(--muted)]">
           We&apos;ll parse it in your browser. The raw file stays on your device.
         </p>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+        <div className="mt-10 grid gap-4 text-left sm:grid-cols-2">
           {OPTIONS.map((opt) => (
             <button
               key={opt.value}
               type="button"
               onClick={() => choose(opt.value)}
-              className={`group rounded-2xl border p-6 text-left transition-all hover:border-[var(--cherry)] hover:bg-[var(--card)] ${
+              className={`group rounded-2xl border p-6 transition-all hover:border-[var(--cherry)] hover:bg-[var(--card)] ${
                 selected === opt.value
                   ? "border-[var(--cherry)] bg-[var(--cherry-soft)]"
                   : "border-[var(--border)] bg-[var(--card)]/60"

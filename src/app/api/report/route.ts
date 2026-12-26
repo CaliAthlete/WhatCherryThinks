@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { buildSample } from "@/lib/sampleMessages";
 import type { ParsedMessage } from "@/lib/parseWhatsApp";
-import type { ChatStats } from "@/lib/stats";
+import { computeStats, type ChatStats } from "@/lib/stats";
+import { normalizeInlineQuotes } from "@/lib/quoteParser";
 import { buildReportPrompt } from "@/prompts";
 import { getConversationTypeConfig, RELATIONSHIP_TO_ID } from "@/config/conversationTypes";
 import type { RelationshipCategory } from "@/lib/flow";
@@ -267,6 +268,30 @@ function normalizeReport(raw: unknown, body: { relationship: RelationshipCategor
   };
 }
 
+// Convert any plain-text "[06/08/2026 04:53] Name: '...'" citations emitted by
+// the model into inline quote tokens so the UI renders them as WhatsApp bubbles.
+const NON_NARRATIVE_KEYS = new Set([
+  "name", "participant_id", "participant", "winner", "timestamp", "report_title",
+  "period", "date_range", "category", "confidence", "tone_tag", "who", "heading",
+  "title", "eyebrow", "id", "relationship", "conversation_type_id", "source",
+  "me", "participants", "dateRange", "interpretive", "vibe_score", "totalMessages",
+]);
+
+function normalizeReportQuotes(value: unknown, key = ""): unknown {
+  if (typeof value === "string") {
+    return NON_NARRATIVE_KEYS.has(key) ? value : normalizeInlineQuotes(value);
+  }
+  if (Array.isArray(value)) return value.map((item) => normalizeReportQuotes(item, key));
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      out[k] = normalizeReportQuotes(v, k);
+    }
+    return out;
+  }
+  return value;
+}
+
 export async function POST(req: Request) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Missing GEMINI_API_KEY on the server." }, { status: 500 });
@@ -286,17 +311,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "The selected 'me' participant was not found." }, { status: 400 });
   }
 
-  // Normalize timestamps (may arrive as strings after JSON transport)
-  const messages: ParsedMessage[] = (body.messages || []).map((m) => {
-    const ts = (m as unknown as { timestamp?: unknown }).timestamp;
-    return {
-      ...m,
-      timestamp: ts ? new Date(ts as string | number | Date) : null,
-    };
-  });
+  // Normalize timestamps (may arrive as strings after JSON transport) and ensure
+  // only user-selected participants ever reach the AI model or stats.
+  const allowed = new Set(body.participants);
+  const messages: ParsedMessage[] = (body.messages || [])
+    .filter((m) => allowed.has(m.author))
+    .map((m) => {
+      const ts = (m as unknown as { timestamp?: unknown }).timestamp;
+      return {
+        ...m,
+        timestamp: ts ? new Date(ts as string | number | Date) : null,
+      };
+    });
+
+  // Recompute if the client stats don't match the filtered message set.
+  const stats = body.stats.totalMessages === messages.length ? body.stats : computeStats(messages);
 
   // Guardrail: cap extremely large payloads by sampling messages for prompt context.
-  // Stats are already computed on the full set by the client.
   const MAX_MESSAGES_FOR_SAMPLE = 12000;
   const sampleMessages = messages.length > MAX_MESSAGES_FOR_SAMPLE
     ? [...messages.slice(0, 4000), ...messages.slice(Math.floor(messages.length / 2) - 2000, Math.floor(messages.length / 2) + 2000), ...messages.slice(-4000)]
@@ -308,7 +339,7 @@ export async function POST(req: Request) {
     source: body.source,
     me: body.me,
     participants: body.participants,
-    stats: body.stats,
+    stats,
     sample,
   });
 
@@ -369,6 +400,6 @@ export async function POST(req: Request) {
     }, { status: 502 });
   }
 
-  const report = normalizeReport(parsed, { relationship, source: body.source, me: body.me, participants: body.participants, stats: body.stats });
-  return NextResponse.json({ report });
+  const report = normalizeReport(parsed, { relationship, source: body.source, me: body.me, participants: body.participants, stats });
+  return NextResponse.json({ report: normalizeReportQuotes(report) });
 }

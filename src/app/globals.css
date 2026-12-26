@@ -30,8 +30,86 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
+/* Editorial report palette (paper-first, WhatBrandonThinks aesthetic) */
+:root {
+  --paper: #faf9f6;
+  --paper-ink: #1f2937;
+  --paper-muted: #6b7280;
+  --paper-rule: #e5e2dc;
+  --paper-accent: #c84b5c;
+  --bubble-bg: #e7ffdb;
+  --bubble-border: #c5e8b0;
+  --bubble-ink: #111b21;
+  --bubble-meta: #52604c;
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+}
+
+.editorial-report {
+  background: var(--paper);
+  color: var(--paper-ink);
+  font-family: var(--font-editorial-sans), Arial, Helvetica, sans-serif;
+}
+
+.editorial-serif {
+  font-family: var(--font-editorial-serif), Georgia, "Times New Roman", serif;
+  letter-spacing: -0.02em;
+  font-weight: 400;
+}
+
+.editorial-label {
+  font-family: var(--font-editorial-sans), Arial, Helvetica, sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+
+:where(.editorial-prose) :where(p, li) {
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--paper-ink);
+}
+
+@media (min-width: 640px) {
+  :where(.editorial-prose) :where(p, li) {
+    font-size: 17px;
+  }
+}
+
+/* Inline WhatsApp-style citation bubbles */
+.bubble-group,
+.stat-grid,
+.stat-block,
+.avoid-break {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+@media print {
+  html,
+  body,
+  .editorial-report {
+    background: #ffffff !important;
+    color: #1f2937 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .bubble-group,
+  .stat-grid,
+  .stat-block,
+  .avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-actions {
+    display: none !important;
   }
 }
