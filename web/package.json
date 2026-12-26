@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint src --ext .ts,.tsx --config config/eslint.json",
+    "typecheck": "tsc --noEmit -p config/tsconfig.json"
   },
   "dependencies": {
     "react": "^18",

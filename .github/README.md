@@ -29,11 +29,14 @@ Includes "The basics, laid bare" stats and a GitHub-style every-day conversation
 
 ## Run locally
 
+The app lives in `web/`:
+
 ```bash
+cd web
 npm install
 ```
 
-Add `.env.local`:
+Add `web/.env.local`:
 
 ```env
 GEMINI_API_KEY=your_key
@@ -44,4 +47,4 @@ GEMINI_MODEL=gemini-flash-latest   # optional
 npm run dev   # http://localhost:3000
 ```
 
-Deploy to Vercel with `GEMINI_API_KEY` set as an environment variable. Reports are AI-generated for fun, not psychological diagnosis.
+Deploy to Vercel with **Root Directory** set to `web` and `GEMINI_API_KEY` as an environment variable. Reports are AI-generated for fun, not psychological diagnosis.
