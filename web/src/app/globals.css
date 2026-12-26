@@ -95,6 +95,39 @@ body {
   color: var(--paper-muted);
 }
 
+/* Judge opening: full-width single-column stack at every screen size */
+.judge-arguments {
+  display: block;
+  width: 100%;
+}
+
+.judge-block {
+  display: block;
+  width: 100%;
+  margin-bottom: 1.5rem;
+  border-top: 1px solid var(--paper-rule);
+  padding-top: 1rem;
+}
+
+.judge-block:last-child {
+  margin-bottom: 0;
+}
+
+.judge-for,
+.judge-against {
+  font-family: var(--font-editorial-sans), Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.judge-for {
+  color: var(--positive);
+}
+
+.judge-against {
+  color: var(--paper-accent);
+}
+
 :where(.editorial-prose) :where(p, li) {
   font-size: 16px;
   line-height: 1.65;

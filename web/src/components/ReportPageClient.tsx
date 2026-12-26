@@ -275,23 +275,25 @@ export default function ReportPageClient() {
           <Section key={sec.id} id="judge" eyebrow={sec.eyebrow} title={sec.title} icon={icon}>
             <EditorialText text={r.judge.intro} />
             <EditorialText text={r.judge.case_summary} className="mt-6" />
-            {/* Masonry columns let shorter blocks pack upward with no blank rows */}
-            <div className="stat-grid mt-8 sm:columns-2 sm:[column-gap:2rem]">
-              <div className="avoid-break mb-8 break-inside-avoid border-t border-[var(--paper-rule)] pt-4">
+            {/* Single-column vertical stack: evidence, then For/Against arguments */}
+            <div className="judge-arguments mt-8">
+              <div className="judge-block avoid-break">
                 <p className="editorial-label">Most significant evidence</p>
                 <EditorialText text={r.judge.most_significant_evidence} className="mt-2" />
               </div>
-              <div className="avoid-break mb-8 break-inside-avoid border-t border-[var(--paper-rule)] pt-4">
+              <div className="judge-block avoid-break">
                 <p className="editorial-label">Arguments</p>
-                <p className="mt-3 text-sm font-medium text-[var(--positive)]">For {r.meta.me}</p>
+                <p className="judge-for mt-3">For {r.meta.me}</p>
                 <EditorialText text={r.judge.argument_for_a} className="mt-1" />
-                <p className="mt-4 text-sm font-medium text-[var(--paper-accent)]">Against {r.meta.me}</p>
+                <p className="judge-against mt-4">Against {r.meta.me}</p>
                 <EditorialText text={r.judge.argument_against_a} className="mt-1" />
               </div>
-              <div className="avoid-break mb-8 break-inside-avoid border-t border-[var(--paper-rule)] pt-4">
-                <p className="editorial-label">For {isGroup ? "the rest of the group" : otherName}</p>
+              <div className="judge-block avoid-break">
+                <p className="judge-for">For {isGroup ? "the rest of the group" : otherName}</p>
                 <EditorialText text={r.judge.argument_for_b} className="mt-1" />
-                <p className="mt-4 text-sm font-medium text-[var(--paper-accent)]">Against {isGroup ? "the rest of the group" : otherName}</p>
+              </div>
+              <div className="judge-block avoid-break">
+                <p className="judge-against">Against {isGroup ? "the rest of the group" : otherName}</p>
                 <EditorialText text={r.judge.argument_against_b} className="mt-1" />
               </div>
             </div>
